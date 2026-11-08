@@ -186,7 +186,8 @@ const COUNTRY_CODE_MAP = {
   'MONTENEGRO' : 'me',
   'Bulgarie' : 'bg',
   'TURCS AND CAICOS': 'tc',
-  'MACEDONIA': 'mk'
+  'MACEDONIA': 'mk',
+  'SINT MAARTEN': 'sx'
 }
 
 // ── Map: VILLE → NOM DU PAYS ─────────────────────────────
