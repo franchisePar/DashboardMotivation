@@ -81,7 +81,7 @@ const BRAND_COLORS = {
   DRIVO: '#bef724',
 }
 
-const HUB = { lat: 31.7917, lng: -7.0926 }
+const HUB = { lat: 40.4168, lng: -3.7038 }
 
 function normalizeCountry(name) {
   return name ? name.toString().toUpperCase().trim() : null
@@ -292,7 +292,7 @@ export function LiveMap({ bookings = [], theme }) {
   const moroccoReservationCount = useMemo(() => {
     return bookings.filter(booking => {
       const country = normalizeCountry(booking.country || booking.location)
-      return country === 'MOROCCO'
+      return country === 'SPAIN'
     }).length
   }, [bookings])
 
