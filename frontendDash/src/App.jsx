@@ -11,6 +11,8 @@ import { RecentBookings } from './components/RecentBookings'
 import { ReservationsPage } from './components/ReservationsPage'
 import { LocationsPage } from './components/LocationsPage'
 import { AnalyticsPage } from './components/AnalyticsPage'
+import { SettingsPage } from './components/SettingsPage'
+import { getSettings, useSettings } from './settings'
 import { NotificationToast, useAudioUnlock } from './components/NotificationToast'
 import { SkeletonLoader } from './components/SkeletonLoader'
 import { brandLogo } from './format'
@@ -29,10 +31,14 @@ const TOP_BRAND_ACCENT = {
 function App() {
   useAudioUnlock()
   const { connected, data, loading, lastUpdated, newBookings, clearNewBooking, requestRefresh } = useSocket()
-  const [activePage, setActivePage] = useState('Live Dashboard')
+  const settings = useSettings()
+  const [activePage, setActivePage] = useState(() => getSettings().startPage || 'Live Dashboard')
   const showReservations = activePage === 'Reservations'
   const showLocations = activePage === 'Locations'
   const showAnalytics = activePage === 'Analytics'
+  const showSettings = activePage === 'Settings'
+  // pages re-fetch when new sheet data arrives, unless turned off in Settings
+  const refreshKey = settings.liveRefresh ? lastUpdated?.getTime() : 0
   // pick-up location handed from the Locations page to the Reservations page
   const [reservationLocation, setReservationLocation] = useState(null)
   const navigate = (label) => {
@@ -122,15 +128,23 @@ function App() {
         <Header connected={connected} lastUpdated={lastUpdated} onRefresh={requestRefresh} />
         {showReservations && (
           <ReservationsPage
-            refreshKey={lastUpdated?.getTime()}
+            refreshKey={refreshKey}
             location={reservationLocation}
             onClearLocation={() => setReservationLocation(null)}
           />
         )}
-        {showAnalytics && <AnalyticsPage refreshKey={lastUpdated?.getTime()} />}
+        {showAnalytics && <AnalyticsPage refreshKey={refreshKey} />}
+        {showSettings && (
+          <SettingsPage
+            connected={connected}
+            lastUpdated={lastUpdated}
+            onRefresh={requestRefresh}
+            onNavigate={navigate}
+          />
+        )}
         {showLocations && (
           <LocationsPage
-            refreshKey={lastUpdated?.getTime()}
+            refreshKey={refreshKey}
             onViewReservations={(loc) => {
               setReservationLocation({ key: loc.key, name: loc.name, code: loc.code })
               setActivePage('Reservations')
@@ -138,7 +152,7 @@ function App() {
           />
         )}
         {/* Dashboard stays mounted (hidden) so the globe keeps its state */}
-        <main className="app-main" hidden={showReservations || showLocations || showAnalytics}>
+        <main className="app-main" hidden={showReservations || showLocations || showAnalytics || showSettings}>
           <section className="kpi-row">
             <StatCard
               label="Reservations Today"
@@ -199,7 +213,9 @@ function App() {
       </div>
 
       <div className="toast-container">
-        {newBookings.map((notif) => (
+        {newBookings
+          .filter((notif) => settings.popups && (settings.showCancellations || !/CANCEL/i.test(`${notif.booking?.status} ${notif.booking?.brand}`)))
+          .map((notif) => (
           <NotificationToast key={notif.id} booking={notif.booking} onDismiss={() => clearNewBooking(notif.id)} />
         ))}
       </div>

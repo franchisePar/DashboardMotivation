@@ -3,6 +3,7 @@ import {
   Zap, Calendar, MapPin, Car, FileText, ClipboardList,
   BarChart3, Bell, Users, Settings, Sun, Moon,
 } from 'lucide-react'
+import { getSettings, saveSettings, resolveTheme, applyAppearance, SETTINGS_EVENT } from '../settings'
 
 // `activeLabel` / `onNavigate` are optional: when App passes them the sidebar
 // drives page switching; otherwise it keeps its own highlight state as before.
@@ -13,21 +14,28 @@ export function Sidebar({ activeLabel: controlledLabel, onNavigate } = {}) {
     setLocalLabel(label)
     onNavigate?.(label)
   }
-  const [theme, setTheme] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('theme')
-      if (saved) return saved
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-    }
-    return 'light'
-  })
+  // Theme comes from Settings (light / dark / follow the system)
+  const [theme, setTheme] = useState(() => resolveTheme(getSettings().theme))
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-    localStorage.setItem('theme', theme)
-  }, [theme])
+    const sync = () => {
+      const s = getSettings()
+      applyAppearance(s)
+      setTheme(resolveTheme(s.theme))
+    }
+    sync()
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
+    window.addEventListener(SETTINGS_EVENT, sync)
+    window.addEventListener('storage', sync)
+    mq?.addEventListener?.('change', sync)
+    return () => {
+      window.removeEventListener(SETTINGS_EVENT, sync)
+      window.removeEventListener('storage', sync)
+      mq?.removeEventListener?.('change', sync)
+    }
+  }, [])
 
-  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'))
+  const toggleTheme = () => saveSettings({ ...getSettings(), theme: theme === 'light' ? 'dark' : 'light' })
 
   const navItems = [
     { icon: Zap, label: 'Live Dashboard', brand: 'united' },

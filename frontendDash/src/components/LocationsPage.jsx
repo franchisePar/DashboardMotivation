@@ -8,6 +8,7 @@ import {
 import { API_BASE } from '../useSocket'
 import { BrandLogo } from './BrandLogo'
 import { displayCountry } from './CountryPicker'
+import { getSettings } from '../settings'
 import './LocationsPage.css'
 
 const BRANDS = ['UNITED', 'MOVIS', 'DRIVO']
@@ -93,7 +94,7 @@ function formatWhen(iso) {
 
 export function LocationsPage({ refreshKey, onViewReservations }) {
   const theme = useTheme()
-  const [brand, setBrand] = useState('ALL')
+  const [brand, setBrand] = useState(() => getSettings().defaultBrand || 'ALL')
   const [period, setPeriod] = useState('all')
   const [search, setSearch] = useState('')
   const [data, setData] = useState(null)

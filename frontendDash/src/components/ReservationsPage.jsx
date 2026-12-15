@@ -9,7 +9,7 @@ import { BrandLogo } from './BrandLogo'
 import { CountryPicker, displayCountry } from './CountryPicker'
 import './ReservationsPage.css'
 
-const PAGE_SIZE = 50
+import { getSettings } from '../settings'
 
 const PERIODS = [
   { id: 'all', label: 'All time' },
@@ -68,7 +68,8 @@ function StatusPill({ status }) {
 // location — set when "View reservations" is used on the Locations page.
 export function ReservationsPage({ refreshKey, location = null, onClearLocation }) {
   const [country, setCountry] = useState('ALL')
-  const [brand, setBrand] = useState('ALL')
+  const [brand, setBrand] = useState(() => getSettings().defaultBrand || 'ALL')
+  const PAGE_SIZE = getSettings().pageSize || 50
   const [status, setStatus] = useState('ALL')
   const [period, setPeriod] = useState('all')
   const [from, setFrom] = useState('')
@@ -175,12 +176,12 @@ export function ReservationsPage({ refreshKey, location = null, onClearLocation 
   )
 
   const resetFilters = () => {
-    setCountry('ALL'); setBrand('ALL'); setStatus('ALL'); setPeriod('all')
+    setCountry('ALL'); setBrand(getSettings().defaultBrand || 'ALL'); setStatus('ALL'); setPeriod('all')
     setFrom(''); setTo(''); setSearch('')
     onClearLocation?.()
   }
 
-  const hasFilters = country !== 'ALL' || brand !== 'ALL' || status !== 'ALL' || period !== 'all' || search || location
+  const hasFilters = country !== 'ALL' || brand !== (getSettings().defaultBrand || 'ALL') || status !== 'ALL' || period !== 'all' || search || location
 
   return (
     <main className="res-page">

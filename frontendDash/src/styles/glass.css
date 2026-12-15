@@ -389,3 +389,18 @@ html[data-theme="dark"] .skeleton {
 @media (max-width: 900px) {
   :root { --glass-blur: 14px; }
 }
+
+/* Settings → Appearance → "Solid panels": no blur, opaque surfaces
+   (sharper text, lighter on older computers) */
+html[data-glass="solid"] .glass-panel,
+html[data-glass="solid"] .sidebar,
+html[data-glass="solid"] .topbar {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(255, 255, 255, 0.97);
+}
+html[data-theme="dark"][data-glass="solid"] .glass-panel,
+html[data-theme="dark"][data-glass="solid"] .sidebar,
+html[data-theme="dark"][data-glass="solid"] .topbar {
+  background: rgba(15, 23, 40, 0.97);
+}

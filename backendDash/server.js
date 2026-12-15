@@ -16,6 +16,8 @@ let cachedData = null;
 let cachedReservations = null; // raw rows from the last poll, reused by /api/reservations
 let lastRowCount = 0;
 let isFetching = false;
+// status shown on the Settings page
+const status = { startedAt: new Date(), lastFetchAt: null, lastSuccessAt: null, lastError: null, lastDurationMs: null };
 
 const app = express();
 const server = http.createServer(app);
@@ -35,7 +37,12 @@ async function updateDashboard() {
     io.emit("loading");
 
     // FIXED: Use the normally-required module — no cache clearing
+    const t0 = Date.now();
+    status.lastFetchAt = new Date();
     const reservations = await fetchSheetData();
+    status.lastDurationMs = Date.now() - t0;
+    status.lastSuccessAt = new Date();
+    status.lastError = null;
     const dashboard = buildDashboardData(reservations);
 
     // DEBUG: Log exact emission
@@ -63,6 +70,7 @@ async function updateDashboard() {
     console.log(`[${new Date().toLocaleTimeString()}] Updated — ${reservations.length} rows, ${dashboard.todayStats.totalBookings} today`);
   } catch (err) {
     console.error("Update failed:", err.message);
+    status.lastError = { message: err.message, at: new Date() };
     console.error("Stack:", err.stack);  // FIXED: Log full stack for debugging
     io.emit("error", { message: err.message });
   } finally {
@@ -72,7 +80,24 @@ async function updateDashboard() {
 
 // ── Routes ──────────────────────────────────────────────
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", clients: io.engine.clientsCount });
+  const rows = cachedReservations || [];
+  const detailColumns = new Set();
+  rows.forEach((r) => Object.keys(r.details || {}).forEach((k) => detailColumns.add(k)));
+  res.json({
+    status: status.lastError && (!status.lastSuccessAt || status.lastError.at > status.lastSuccessAt) ? "degraded" : "ok",
+    clients: io.engine.clientsCount,
+    version: require("./package.json").version,
+    uptimeSeconds: Math.round(process.uptime()),
+    startedAt: status.startedAt,
+    lastFetchAt: status.lastFetchAt,
+    lastSuccessAt: status.lastSuccessAt,
+    lastDurationMs: status.lastDurationMs,
+    lastError: status.lastError,
+    pollIntervalSeconds: POLL_INTERVAL / 1000,
+    rows: rows.length,
+    confirmed: rows.filter((r) => String(r.status).toUpperCase() === "CONFIRMED").length,
+    detailColumns: [...detailColumns],
+  });
 });
 
 app.get("/api/dashboard", async (req, res) => {

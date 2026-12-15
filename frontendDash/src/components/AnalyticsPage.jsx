@@ -11,6 +11,7 @@ import { API_BASE } from '../useSocket'
 import { countryFlagUrl } from '../format'
 import { BrandLogo } from './BrandLogo'
 import { displayCountry } from './CountryPicker'
+import { getSettings } from '../settings'
 import './AnalyticsPage.css'
 
 const BRANDS = ['UNITED', 'MOVIS', 'DRIVO']
@@ -219,10 +220,17 @@ function exportCsv(d, brand) {
 export function AnalyticsPage({ refreshKey }) {
   const theme = useTheme()
   const C = palette(theme)
-  const [preset, setPreset] = useState('30d')
-  const [from, setFrom] = useState(() => ymd(addDays(new Date(), -29)))
-  const [to, setTo] = useState(() => ymd(new Date()))
-  const [brand, setBrand] = useState('ALL')
+  // starting period and brand come from Settings
+  const initial = useMemo(() => {
+    const s = getSettings()
+    const p = PRESETS.find((x) => x.id === s.analyticsPeriod && x.range) || PRESETS[1]
+    const [a, b] = p.range()
+    return { preset: p.id, from: a ? ymd(a) : '', to: ymd(b), brand: s.defaultBrand || 'ALL' }
+  }, [])
+  const [preset, setPreset] = useState(initial.preset)
+  const [from, setFrom] = useState(initial.from)
+  const [to, setTo] = useState(initial.to)
+  const [brand, setBrand] = useState(initial.brand)
   const [granularity, setGranularity] = useState('auto')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)

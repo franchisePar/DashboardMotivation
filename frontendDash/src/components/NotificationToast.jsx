@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, Sparkles, MapPin } from 'lucide-react'
+import { getSettings } from '../settings'
 
 const CONFIRMED_SOUND_URL = '/sounds/confirm.mp3'
 const CANCELLED_SOUND_URL = '/sounds/CANCEL01.mp3'
@@ -74,6 +75,14 @@ export function useAudioUnlock() {
     return () => window.removeEventListener('pointerdown', handler)
   }, [])
 }
+// Settings page "Test sound" button
+export function playTestSound(volume, cancelled = false) {
+  const audio = getAudio(cancelled)
+  audio.volume = Math.min(1, Math.max(0, volume / 100))
+  audio.currentTime = 0
+  audioUnlocked = true
+  return audio.play()
+}
 // ---- END AUDIO ----
 
 function getBrandConfig(brand, isCancelled) {
@@ -122,13 +131,15 @@ function SingleToast({ booking, onDismiss }) {
     : `0 0 40px ${brandConfig.glow}, 0 16px 48px rgba(0,0,0,0.08)`
 
   useEffect(() => {
-    if (audioUnlocked) {
+    const prefs = getSettings()
+    if (audioUnlocked && prefs.sound && prefs.volume > 0) {
       const audio = getAudio(isCancelled)
+      audio.volume = Math.min(1, prefs.volume / 100)
       audio.currentTime = 0
       audio.play().catch((err) => console.error('[toast] play failed:', err))
     }
 
-    const canvas = canvasRef.current
+    const canvas = prefs.confetti ? canvasRef.current : null
     let animationFrameId
     let isActive = true
 
@@ -181,7 +192,7 @@ function SingleToast({ booking, onDismiss }) {
   }, [isCancelled, confettiColors])
 
   useEffect(() => {
-    const timer = setTimeout(onDismiss, 9000)
+    const timer = setTimeout(onDismiss, (getSettings().popupSeconds || 9) * 1000)
     return () => clearTimeout(timer)
   }, [onDismiss])
 

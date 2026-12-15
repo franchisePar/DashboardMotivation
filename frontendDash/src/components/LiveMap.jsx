@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import * as THREE from 'three'
+import { getSettings } from '../settings'
 
 
 const COUNTRY_COORDS = {
@@ -92,7 +93,7 @@ export function LiveMap({ bookings = [], theme }) {
   const containerRef = useRef(null)
   const [globeSize, setGlobeSize] = useState({ width: 900, height: 480 })
   const [currentTheme, setCurrentTheme] = useState(theme || 'dark')
-  const [selectedBrand, setSelectedBrand] = useState('ALL')
+  const [selectedBrand, setSelectedBrand] = useState(() => getSettings().defaultBrand || 'ALL')
   const cameraInitializedRef = useRef(false)
 
   useEffect(() => {
