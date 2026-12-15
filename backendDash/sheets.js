@@ -118,7 +118,10 @@ async function fetchSheetData() {
       // Row 1 = headers. Columns A–E are the core fields (fixed positions);
       // any extra columns n8n writes (F onwards) are read by their header
       // name and exposed as reservation details.
-      range: "A1:Z10000",
+      // Whole columns ("A:Z"), not a fixed row count: the sheet can grow
+      // without limit and every row is read. SHEET_RANGE can override it
+      // (e.g. "Feuille 1!A:Z") without a code change.
+      range: process.env.SHEET_RANGE || "A:Z",
     });
 
     const [headerRow = [], ...rows] = response.data.values || [];
