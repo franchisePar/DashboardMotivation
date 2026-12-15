@@ -15,6 +15,13 @@ import { CalendarCheck, Globe, Trophy } from 'lucide-react'
 import './App.css'
 import { BrandLogo } from './components/BrandLogo'
 
+// Sparkline accent for the "Top Brand Today" card follows the winning brand
+const TOP_BRAND_ACCENT = {
+  UNITED: 'var(--brand-united)',
+  MOVIS: 'var(--brand-movis)',
+  DRIVO: 'var(--brand-drivo-ink)',
+}
+
 
 function App() {
   useAudioUnlock()
@@ -91,7 +98,7 @@ function App() {
             <StatCard
               label="Reservations Today"
               value={todayCount}
-              icon={<CalendarCheck size={40} />}
+              icon={<CalendarCheck size={20} />}
               color="var(--stat-blue)"
               trend="up"
               trendValue="+0% vs yesterday"
@@ -100,7 +107,7 @@ function App() {
             <StatCard
               label="Reservations This Month"
               value={totalThisMonth}
-              icon={<CalendarCheck size={40} />}
+              icon={<CalendarCheck size={20} />}
               color="var(--stat-green)"
               trend="up"
               trendValue="+24% vs last month"
@@ -110,18 +117,18 @@ function App() {
               label="Top Brand Today"
               value={
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <BrandLogo brand={topBrand.toLowerCase()} height={38} />
+                  <BrandLogo brand={topBrand.toLowerCase()} height={34} />
                 </div>
               }
-              icon={<Trophy size={40} />}
+              icon={<Trophy size={20} />}
               color="var(--stat-amber)"
               sub={`${topBrandCount} bookings`}
-              sparklineColor="var(--stat-amber)"
+              sparklineColor={TOP_BRAND_ACCENT[topBrand] || 'var(--stat-amber)'}
             />
             <StatCard
               label="Countries Live"
               value={activeCountries}
-              icon={<Globe size={40} />}
+              icon={<Globe size={20} />}
               color="var(--stat-purple)"
               sub="Across the world"
               sparklineColor="var(--stat-purple)"
@@ -129,7 +136,8 @@ function App() {
           </section>
 
           <section className="map-section">
-            <div className="map-card">
+            <div className="map-card glass-panel">
+              <span className="map-card__ambient" aria-hidden="true" />
               <div className="map-card__inner">
                 <LiveMap bookings={allReservations} />
               </div>

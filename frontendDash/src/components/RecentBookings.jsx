@@ -8,6 +8,7 @@ const MAX_BOOKINGS = 30
 export function RecentBookings({ bookings: incomingBookings }) {
   const listRef = useRef(null)
   const [allBookings, setAllBookings] = useState([])
+  const [selectedKey, setSelectedKey] = useState(null)
 
   useEffect(() => {
     if (listRef.current) {
@@ -54,12 +55,15 @@ export function RecentBookings({ bookings: incomingBookings }) {
   }
 
   return (
-    <div className="live-feed">
+    <div className="live-feed glass-panel">
       <div className="live-feed__header">
-        <span className="live-feed__title">Live Feed</span>
-        <span className="live-feed__badge">LIVE</span>
+        <div className="live-feed__heading">
+          <span className="live-feed__title">Live Feed</span>
+          <span className="live-feed__count">{allBookings.length} latest</span>
+        </div>
+        <span className="live-feed__badge"><span className="live-dot" />LIVE</span>
       </div>
-      <div ref={listRef} className="live-feed__list">
+      <div ref={listRef} className="live-feed__list glass-scroll">
         {allBookings.map((b, i) => {
           const isNew = i === 0
           const flagUrl = countryFlagUrl(b.country)
@@ -70,26 +74,35 @@ export function RecentBookings({ bookings: incomingBookings }) {
               ? formatTime(b.receivedAt)
               : '—'
 
+          const rowKey = b.id || `${b.reservationNumber}-${i}`
+          const isSelected = selectedKey === rowKey
+
           return (
             <div
-              key={b.id || `${b.reservationNumber}-${i}`}
-              className={`feed-card ${isNew ? 'feed-card--new' : ''}`}
-              style={isNew ? { animation: 'new-row-flash 1.5s ease' } : {}}
+              key={rowKey}
+              className={`feed-card glass-chip ${isNew ? 'feed-card--new' : ''} ${isSelected ? 'feed-card--selected' : ''}`}
+              onClick={() => setSelectedKey(isSelected ? null : rowKey)}
+              aria-selected={isSelected}
+              data-brand={(b.brand || 'UNITED').toUpperCase()}
             >
               <span className="feed-card__time">{timeStr}</span>
-              <img
-                src={flagUrl}
-                className="feed-card__flag"
-                alt={b.country || ''}
-                onError={(e) => { e.target.style.display = 'none' }}
-              />
+              <span className="feed-card__flag-wrap">
+                <img
+                  src={flagUrl}
+                  className="feed-card__flag"
+                  alt={b.country || ''}
+                  onError={(e) => { e.target.style.display = 'none' }}
+                />
+              </span>
               <div className="feed-card__main">
                 <div className="feed-card__loc">
                   {b.country || '—'}  {/*b.locationCode || b.city || 'UNK'*/}
                 </div>
                 <div className="feed-card__res">{b.reservationNumber || '—'}</div>
               </div>
-             <BrandLogo brand={b.brand.toLowerCase()} height={15} />
+              <span className="feed-card__logo">
+                <BrandLogo brand={(b.brand || 'united').toLowerCase()} height={14} />
+              </span>
               <span
                 className={`feed-card__brand ${getBrandClass(b.brand)}`}
                 style={{ display: 'none' }}
@@ -103,7 +116,7 @@ export function RecentBookings({ bookings: incomingBookings }) {
           )
         })}
         {allBookings.length === 0 && (
-          <div className="feed-card" style={{ justifyContent: 'center', color: 'var(--muted)' }}>
+          <div className="feed-card feed-card--empty">
             No bookings yet today
           </div>
         )}

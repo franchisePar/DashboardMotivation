@@ -133,7 +133,11 @@ export function LiveMap({ bookings = [], theme }) {
     const updateSize = () => {
       const rect = container.getBoundingClientRect()
       setGlobeSize({
-        width: Math.max(800, Math.floor(rect.width)),
+        // Phones: use the real width so the Earth stays horizontally centred.
+        // Tablet/desktop keep the original 800px minimum.
+        width: rect.width < 600
+          ? Math.max(280, Math.floor(rect.width))
+          : Math.max(800, Math.floor(rect.width)),
         height: Math.max(480, Math.floor(rect.height)),
       })
     }
@@ -362,11 +366,10 @@ export function LiveMap({ bookings = [], theme }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 14,
+        borderRadius: 'inherit',
         overflow: 'hidden',
-        background: isDark
-          ? 'radial-gradient(circle at 50% 45%, #182438 0%, #0B111B 48%, #060A11 100%)'
-          : 'radial-gradient(circle at 50% 45%, rgb(16 89 255) 0%, #d9ecff 55%, #E4EAF1 100%)',
+        // Transparent: the glass card + ambient light show through the canvas
+        background: 'transparent',
       }}
     >
       <Globe
@@ -446,13 +449,16 @@ export function LiveMap({ bookings = [], theme }) {
         // Tooltips
         pointLabel={d => `
           <div style="
-            padding:10px 12px;
-            border-radius:10px;
-            background:${isDark ? 'rgba(12,20,32,.95)' : 'rgba(255,255,255,.97)'};
-            color:${isDark ? '#F8FAFC' : '#172033'};
-            border:1px solid ${isDark ? 'rgba(148,163,184,.22)' : 'rgba(30,50,80,.14)'};
+            padding:10px 14px;
+            border-radius:12px;
+            background:${isDark ? 'rgba(16,26,44,.62)' : 'rgba(255,255,255,.72)'};
+            -webkit-backdrop-filter:blur(16px) saturate(150%);
+            backdrop-filter:blur(16px) saturate(150%);
+            color:${isDark ? '#F1F5F9' : '#0F172A'};
+            border:1px solid ${isDark ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.85)'};
             font:12px Inter,system-ui,sans-serif;
-            box-shadow:0 12px 30px rgba(0,0,0,.20);
+            line-height:1.5;
+            box-shadow:0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 ${isDark ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.9)'};
           ">
             <strong>${d.name}</strong><br/>
             ${d.count} reservation${d.count === 1 ? '' : 's'}
@@ -470,115 +476,37 @@ export function LiveMap({ bookings = [], theme }) {
         }}
       />
 
+      {/* Ambient light behind the Earth */}
+      <div className="globe-ambient" aria-hidden="true" />
+
       {/* Header */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 16,
-          left: 18,
-          zIndex: 10,
-          pointerEvents: 'none',
-        }}
-      >
-        <div
-          style={{
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '.08em',
-            textTransform: 'uppercase',
-            color: isDark ? '#CBD5E1' : '#475569',
-          }}
-        >
-          LIVE RESERVATIONS
-        </div>
-        <div
-          style={{
-            marginTop: 3,
-            fontSize: 10,
-            color: isDark ? '#64748B' : '#94A3B8',
-          }}
-        >
+      <div className="globe-overlay globe-overlay--title">
+        <div className="glass-title">LIVE RESERVATIONS</div>
+        <div className="globe-overlay__sub">
+          <span className="live-dot" />
           3D GLOBAL VIEW
         </div>
       </div>
 
       {/* Brand filter */}
-      <div
-        style={{
-          position: 'absolute',
-          left: 18,
-          bottom: 18,
-          zIndex: 10000,
-          display: 'flex',
-          gap: 4,
-          padding: 4,
-          borderRadius: 10,
-          background: isDark
-            ? 'rgba(9,16,27,.88)'
-            : 'rgba(255,255,255,.90)',
-          border: `1px solid ${isDark ? 'rgba(148,163,184,.16)' : 'rgba(30,50,80,.10)'}`,
-          boxShadow: '0 10px 25px rgba(0,0,0,.12)',
-          backdropFilter: 'blur(10px)',
-        }}
-      >
+      <div className="globe-filter" role="group" aria-label="Filter by brand">
         {['ALL', 'UNITED', 'MOVIS', 'DRIVO'].map(brand => (
           <button
             key={brand}
             onClick={() => setSelectedBrand(brand)}
-            style={{
-              border: 0,
-              borderRadius: 7,
-              padding: '7px 11px',
-              cursor: 'pointer',
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '.04em',
-              color: selectedBrand === brand
-                ? '#FFFFFF'
-                : isDark ? '#94A3B8' : '#64748B',
-              background: selectedBrand === brand
-                ? brand === 'ALL'
-                  ? '#2563EB'
-                  : BRAND_COLORS[brand]
-                : 'transparent',
-            }}
+            className={`globe-filter__btn ${selectedBrand === brand ? 'is-active' : ''}`}
+            data-brand={brand}
+            aria-pressed={selectedBrand === brand}
           >
+            {brand !== 'ALL' && <span className="globe-filter__dot" />}
             {brand}
           </button>
         ))}
       </div>
 
       {/* 3D badge */}
-      <div
-        style={{
-          position: 'absolute',
-          right: 18,
-          bottom: 18,
-          zIndex: 10,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 7,
-          padding: '7px 10px',
-          borderRadius: 9,
-          fontSize: 10,
-          fontWeight: 700,
-          color: isDark ? '#CBD5E1' : '#475569',
-          background: isDark
-            ? 'rgba(9,16,27,.78)'
-            : 'rgba(255,255,255,.88)',
-          border: `1px solid ${isDark ? 'rgba(148,163,184,.16)' : 'rgba(30,50,80,.10)'}`,
-          backdropFilter: 'blur(10px)',
-        }}
-      >
-        <span
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            background: '#22C55E',
-            boxShadow: '0 0 8px #22C55E',
-          }}
-        />
+      <div className="globe-badge">
+        <span className="live-dot" />
         3D EARTH
       </div>
 
@@ -604,9 +532,6 @@ export function LiveMap({ bookings = [], theme }) {
           filter: saturate(.75) brightness(1.04);
         }
 
-        .live-map-3d button:hover {
-          filter: brightness(1.08);
-        }
       `}</style>
     </div>
   )

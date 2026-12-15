@@ -1,71 +1,104 @@
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { useMemo } from 'react'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, CartesianGrid } from 'recharts'
+import { BarChart3 } from 'lucide-react'
+
+const pad2 = (v) => String(v).padStart(2, '0')
+
+const CustomTooltip = ({ active, payload, label }) => {
+  if (active && payload && payload.length) {
+    const value = payload[0].value
+    return (
+      <div className="chart-tooltip">
+        <div className="chart-tooltip__label">
+          {pad2(label)}:00 – {pad2(label)}:59
+        </div>
+        <div className="chart-tooltip__value">
+          <span className="chart-tooltip__swatch" />
+          {value} booking{value === 1 ? '' : 's'}
+        </div>
+      </div>
+    )
+  }
+  return null
+}
 
 export function HourlyChart({ data }) {
   const maxVal = Math.max(...data.map(d => d.bookings), 1)
+  const currentHour = new Date().getHours()
 
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: '10px',
-          padding: '10px 14px',
-          fontSize: '12px',
-          boxShadow: 'var(--shadow-md)',
-        }}>
-          <div style={{ color: 'var(--muted)', marginBottom: '4px', fontWeight: 500 }}>
-            {String(label).padStart(2, '0')}:00 – {String(label).padStart(2, '0')}:59
-          </div>
-          <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontFamily: 'var(--font-ui)', fontSize: '14px' }}>
-            {payload[0].value} bookings
-          </div>
-        </div>
-      )
-    }
-    return null
-  }
+  const { total, peak } = useMemo(() => {
+    let sum = 0
+    let best = null
+    data.forEach((d) => {
+      sum += d.bookings || 0
+      if (d.bookings > 0 && (!best || d.bookings > best.bookings)) best = d
+    })
+    return { total: sum, peak: best }
+  }, [data])
 
   return (
-    <div style={{
-      flex: 1,
-      background: 'var(--bg-card)',
-      borderRadius: '14px',
-      boxShadow: 'var(--card-shadow)',
-      border: '1px solid var(--border)',
-      padding: '16px 20px',
-      display: 'flex',
-      flexDirection: 'column',
-      minHeight: 0,
-    }}>
-      <div style={{
-        fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)',
-        textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px',
-      }}>
-        Reservations This Hour
+    <div className="hourly-card glass-panel glass-panel--interactive">
+      <div className="hourly-card__header">
+        <div className="glass-title">
+          <span className="glass-title__icon"><BarChart3 size={15} /></span>
+          Reservations This Hour
+        </div>
+        <div className="hourly-card__stats">
+          <span className="hourly-card__stat">
+            <span className="hourly-card__stat-label">Today</span>
+            <strong>{total.toLocaleString()}</strong>
+          </span>
+          {peak && (
+            <span className="hourly-card__stat">
+              <span className="hourly-card__stat-label">Peak</span>
+              <strong>{pad2(peak.hour)}h · {peak.bookings}</strong>
+            </span>
+          )}
+        </div>
       </div>
-      <div style={{ flex: 1, minHeight: 0 }}>
+      <div className="hourly-card__chart">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+          <BarChart data={data} margin={{ top: 8, right: 6, left: -22, bottom: 0 }} barCategoryGap="22%">
+            <defs>
+              <linearGradient id="hourlyBarGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--bar-top)" stopOpacity={1} />
+                <stop offset="100%" stopColor="var(--bar-bottom)" stopOpacity={0.55} />
+              </linearGradient>
+              <linearGradient id="hourlyBarGradientActive" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--bar-active-top)" stopOpacity={1} />
+                <stop offset="100%" stopColor="var(--bar-top)" stopOpacity={0.7} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 5" />
             <XAxis
               dataKey="hour"
-              tick={{ fill: 'var(--muted)', fontSize: 11, fontFamily: 'var(--font-ui)' }}
-              tickFormatter={(v) => `${String(v).padStart(2, '0')}h`}
-              axisLine={{ stroke: 'var(--border)' }}
+              tick={{ fill: 'var(--muted)', fontSize: 10.5, fontFamily: 'var(--font-ui)' }}
+              tickFormatter={(v) => `${pad2(v)}h`}
+              axisLine={{ stroke: 'var(--chart-axis)' }}
               tickLine={false}
+              interval="preserveStartEnd"
+              minTickGap={4}
             />
             <YAxis
-              tick={{ fill: 'var(--muted)', fontSize: 11, fontFamily: 'var(--font-ui)' }}
+              tick={{ fill: 'var(--muted)', fontSize: 10.5, fontFamily: 'var(--font-ui)' }}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--united-light)' }} />
-            <Bar dataKey="bookings" radius={[4, 4, 0, 0]} animationDuration={800}>
+            <Tooltip
+              content={<CustomTooltip />}
+              cursor={{ fill: 'var(--chart-cursor)', radius: 6 }}
+              wrapperStyle={{ outline: 'none' }}
+            />
+            <Bar dataKey="bookings" radius={[5, 5, 2, 2]} animationDuration={900} animationEasing="ease-out" className="hourly-card__bars">
               {data.map((entry, index) => (
                 <Cell
                   key={`cell-${index}`}
-                  fill={entry.bookings > 0 ? 'var(--united)' : 'var(--border)'}
+                  fill={
+                    entry.bookings > 0
+                      ? (entry.hour === currentHour ? 'url(#hourlyBarGradientActive)' : 'url(#hourlyBarGradient)')
+                      : 'var(--bar-empty)'
+                  }
                   fillOpacity={entry.bookings > 0 ? 0.7 + (entry.bookings / maxVal) * 0.3 : 1}
                 />
               ))}

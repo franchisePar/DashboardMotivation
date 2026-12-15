@@ -37,16 +37,15 @@ export function Sidebar() {
 
   const getBrandColor = (brand, isActive) => {
     if (!isActive) return 'var(--text-secondary)'
-    if (brand === 'movis') return '#f94231'
-    if (brand === 'drivo') return '#c8fa1b'
-    return 'var(--united)'
+    if (brand === 'movis') return 'var(--brand-movis)'
+    if (brand === 'drivo') return 'var(--brand-drivo-ink)'
+    return 'var(--brand-united)'
   }
 
   return (
-    <aside className="sidebar">
-      
+    <aside className="sidebar glass-panel">
       {/* Navigation */}
-      <nav className="sidebar__nav">
+      <nav className="sidebar__nav" aria-label="Main navigation">
         {navItems.map((item) => {
           const isActive = activeLabel === item.label
           const Icon = item.icon
@@ -56,17 +55,19 @@ export function Sidebar() {
             <button
               key={item.label}
               className={`sidebar__item ${isActive ? 'sidebar__item--active' : ''}`}
+              data-brand={item.brand}
               onClick={() => setActiveLabel(item.label)}
               title={item.label}
+              aria-current={isActive ? 'page' : undefined}
             >
               <span
                 className="sidebar__item-icon"
                 style={{ color: brandColor }}
               >
-                <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} />
+                <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} />
               </span>
               <span className="sidebar__item-label">{item.label}</span>
-              
+
               {/* Active indicator pill */}
               {isActive && <span className="sidebar__item-indicator" style={{ background: brandColor }} />}
             </button>
@@ -77,8 +78,8 @@ export function Sidebar() {
       {/* Theme Toggle - Always visible at bottom */}
       <div className="sidebar__footer">
         <button className="sidebar__theme-btn" onClick={toggleTheme} title="Toggle theme">
-          <span className="sidebar__theme-icon">
-            {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+          <span className="sidebar__theme-icon" key={theme}>
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </span>
           <span className="sidebar__theme-label">
             {theme === 'light' ? 'Dark Mode' : 'Light Mode'}

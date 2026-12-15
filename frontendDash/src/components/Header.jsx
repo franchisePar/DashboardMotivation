@@ -4,6 +4,7 @@ import { BrandLogo } from './BrandLogo'
 
 export function Header({ connected, lastUpdated, onRefresh }) {
   const [now, setNow] = useState(new Date())
+  const [spinning, setSpinning] = useState(false)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000)
@@ -18,84 +19,62 @@ export function Header({ connected, lastUpdated, onRefresh }) {
     weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
   })
 
+  const lastSync = lastUpdated
+    ? lastUpdated.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+    : null
+
+  const handleRefresh = () => {
+    setSpinning(true)
+    onRefresh?.()
+    setTimeout(() => setSpinning(false), 700)
+  }
+
   return (
-    <header style={{
-      height: '64px', background: 'var(--bg-panel)',
-      borderBottom: '1px solid var(--border)',
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '0 24px', flexShrink: 0,
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-       <BrandLogo brand="united" height={24} />
-        <span style={{ color: 'var(--border-bright)', fontSize: '18px', fontWeight: 300 }}>|</span>
-        <img src="/assets/logos/Movis_Logo_BG.png" alt="MOVIS" style={{ height: '20px', objectFit: 'contain' }} />
-        <span style={{ color: 'var(--border-bright)', fontSize: '18px', fontWeight: 300 }}>|</span>
-        <img src="/assets/logos/Drivo_Logo_BG.png" alt="DRIVO" style={{ height: '20px', objectFit: 'contain' }} />
+    <header className="topbar glass-panel">
+      <div className="topbar__brands">
+        <BrandLogo brand="united" height={24} />
+        <span className="topbar__divider" aria-hidden="true" />
+        <img src="/assets/logos/Movis_Logo_BG.png" alt="MOVIS" className="topbar__logo" />
+        <span className="topbar__divider" aria-hidden="true" />
+        <img src="/assets/logos/Drivo_Logo_BG.png" alt="DRIVO" className="topbar__logo" />
       </div>
 
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: '10px',
-        background: 'var(--bg-void)', padding: '8px 16px', borderRadius: '100px',
-        border: '1px solid var(--border)', width: '380px',
-      }}>
-        <Search size={16} style={{ color: 'var(--muted)', opacity: 0.6, flexShrink: 0 }} />
+      <label className="topbar__search">
+        <Search size={16} className="topbar__search-icon" />
         <input
           type="text"
           placeholder="Search location, airport, booking, confirmation..."
-          style={{
-            border: 'none', background: 'transparent', outline: 'none',
-            fontSize: '13px', color: 'var(--text-primary)', width: '100%', fontFamily: 'var(--font-ui)',
-          }}
+          aria-label="Search"
         />
-      </div>
+      </label>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-        {connected && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '6px',
-            fontSize: '12px', fontWeight: 700, color: 'var(--success)', letterSpacing: '0.5px',
-          }}>
-            <span style={{
-              width: '7px', height: '7px', borderRadius: '50%', background: 'var(--success)',
-              boxShadow: '0 0 0 3px rgba(34,197,94,0.2)',
-              animation: 'live-pulse 2s infinite',
-            }} />
+      <div className="topbar__right">
+        {connected ? (
+          <div className="topbar__status topbar__status--live" title={lastSync ? `Last update ${lastSync}` : 'Connected'}>
+            <span className="live-dot" />
             LIVE
+          </div>
+        ) : (
+          <div className="topbar__status topbar__status--offline" title="Reconnecting…">
+            <span className="topbar__status-dot" />
+            OFFLINE
           </div>
         )}
 
-        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: '4px' }}>
-          <Bell size={20} />
+        <button className="glass-icon-btn topbar__bell" title="Notifications" aria-label="Notifications">
+          <Bell size={18} />
         </button>
 
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.5px', lineHeight: 1.2 }}>
-            {timeStr}
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--muted)', fontWeight: 500 }}>
-            {dateStr}
-          </div>
+        <div className="topbar__clock">
+          <div className="topbar__time">{timeStr}</div>
+          <div className="topbar__date">{dateStr}</div>
         </div>
 
         <button
-          onClick={onRefresh}
+          onClick={handleRefresh}
           title="Refresh now"
-          style={{
-            width: '36px', height: '36px', borderRadius: '10px',
-            border: '1px solid var(--border)', background: 'var(--bg-panel)',
-            color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', transition: 'all 0.2s',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'var(--bg-card-hover)'
-            e.currentTarget.style.color = 'var(--text-primary)'
-            e.currentTarget.style.borderColor = 'var(--border-bright)'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'var(--bg-panel)'
-            e.currentTarget.style.color = 'var(--muted)'
-            e.currentTarget.style.borderColor = 'var(--border)'
-          }}
+          aria-label="Refresh now"
+          className={`glass-icon-btn topbar__refresh ${spinning ? 'is-spinning' : ''}`}
         >
           <RefreshCw size={16} />
         </button>

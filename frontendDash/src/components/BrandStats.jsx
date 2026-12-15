@@ -6,7 +6,7 @@ const BRAND_CONFIG = {
     color: '#0f27a2',
     colorDark: '#ffffff',
     ringColor: '#0f27a2',
-    ringColorDark: '#263fbb',
+    ringColorDark: '#3d63ff',
     logo: '/assets/logos/United_Logo_BG.png',
     logoDark: '/assets/logos/united-white-Logo.png',
   },
@@ -19,7 +19,7 @@ const BRAND_CONFIG = {
     logoDark: '/assets/logos/Movis_Logo_BG.png',
   },
   DRIVO:  { 
-    color: '#c8fa1b',
+    color: '#6a8f00', // deeper lime keeps the figure readable on light glass
     colorDark: '#c8fa1b',
     ringColor: '#a3c520',
     ringColorDark: '#c8fa1b',
@@ -36,10 +36,10 @@ function Ring({ percentage, color, size = 52 }) {
 
   return (
     <svg width={size} height={size} style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}>
-      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--ring-track, var(--border))" strokeWidth={stroke} />
       <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke}
         strokeLinecap="round" strokeDasharray={c} strokeDashoffset={dash}
-        style={{ transition: 'stroke-dashoffset 0.8s ease' }} />
+        style={{ transition: 'stroke-dashoffset 0.8s ease', filter: `drop-shadow(0 0 4px ${color})` }} />
     </svg>
   )
 }
@@ -93,67 +93,39 @@ export function BrandStats({ stats }) {
   }, [stats, isDark])
 
   return (
-    <div style={{
-      display: 'flex',
-      gap: '20px',
-      justifyContent: 'space-around',
-      padding: '16px 24px',
-      flexWrap: 'wrap',
-      background: 'var(--bg-card)',
-      borderTop: '1px solid var(--border)',
-    }}>
+    <div className="brand-stats-bar">
       {brandData.map((b) => (
-        <div key={b.brand} style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '14px',
-          padding: '8px 16px',
-          minWidth: '200px',
-        }}>
-          <div style={{ position: 'relative', flexShrink: 0 }}>
+        <div key={b.brand} className="brand-stats-bar__item" style={{ '--brand': b.ringColor }}>
+          <div className="brand-stats-bar__ring">
             <Ring percentage={b.percentage} color={b.ringColor} size={48} />
-            <span style={{
-              position: 'absolute', top: '50%', left: '50%',
-              transform: 'translate(-50%, -50%)',
-              fontSize: '11px', fontWeight: 800, color: b.color,
-            }}>
+            <span className="brand-stats-bar__pct" style={{ color: b.color }}>
               {b.percentage}%
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+          <div className="brand-stats-bar__main">
             <img
               src={b.logo}
               alt={b.brand}
+              className="brand-stats-bar__logo"
               style={{
-                height: '18px',
-                width: 'auto',
-                objectFit: 'contain',
-                flexShrink: 0,
                 filter: isDark && b.brand === 'UNITED' ? 'brightness(0) invert(1)' : 'none',
               }}
               onError={(e) => {
                 e.target.style.display = 'none'
               }}
             />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-              <span style={{ fontSize: '20px', fontWeight: 800, color: b.color, lineHeight: 1.2 }}>
+            <div className="brand-stats-bar__numbers">
+              <span className="brand-stats-bar__value" style={{ color: b.color }}>
                 {b.todayBookings.toLocaleString()}
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--muted)' }}>
+              <span className="brand-stats-bar__sub">
                 {b.totalBookings > 0 ? `${b.totalBookings.toLocaleString()} total` : 'Bookings'}
               </span>
             </div>
           </div>
 
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '2px',
-            padding: '3px 8px', borderRadius: '12px',
-            background: b.isUp ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-            color: b.isUp ? 'var(--success)' : 'var(--danger)',
-            fontSize: '10px', fontWeight: 700,
-            flexShrink: 0,
-          }}>
+          <div className={`brand-stats-bar__trend ${b.isUp ? 'is-up' : 'is-down'}`}>
             {b.isUp ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
             <span>{b.changePct}%</span>
           </div>

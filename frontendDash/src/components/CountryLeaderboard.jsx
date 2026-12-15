@@ -1,74 +1,53 @@
+import { Globe2 } from 'lucide-react'
 import { countryFlagUrl, formatNumber } from '../format'
 
 export function CountryLeaderboard({ countries, todayCountries }) {
-  const displayCountries = todayCountries?.length > 0 
-    ? todayCountries 
+  const displayCountries = todayCountries?.length > 0
+    ? todayCountries
     : countries || []
 
   const visibleCountries = displayCountries.slice(0, 15)
   const remaining = displayCountries.length - visibleCountries.length
 
   return (
-    <div style={{
-      flex: 1,
-      background: 'var(--bg-card)',
-      borderRadius: '14px',
-      boxShadow: 'var(--card-shadow)',
-      border: '1px solid var(--border)',
-      padding: '16px 20px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '12px',
-    }}>
-      <div style={{
-        fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)',
-        textTransform: 'uppercase', letterSpacing: '0.5px',
-      }}>
-        Top Countries Live
+    <div className="countries-card glass-panel glass-panel--interactive">
+      <div className="countries-card__header">
+        <div className="glass-title">
+          <span className="glass-title__icon"><Globe2 size={15} /></span>
+          Top Countries Live
+        </div>
+        <span className="countries-card__meta">{displayCountries.length} active</span>
       </div>
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-        {visibleCountries.map((country) => {
+
+      <div className="countries-card__pills glass-scroll">
+        {visibleCountries.map((country, idx) => {
           const flagUrl = countryFlagUrl(country.country)
           return (
             <div
               key={country.country}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '8px',
-                background: 'var(--bg-void)', border: '1px solid var(--border)',
-                padding: '8px 14px', borderRadius: '100px',
-                transition: 'all 0.2s', cursor: 'pointer',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.boxShadow = 'var(--shadow-sm)'
-                e.currentTarget.style.transform = 'translateY(-1px)'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.boxShadow = 'none'
-                e.currentTarget.style.transform = 'none'
-              }}
+              className={`country-pill glass-chip ${idx === 0 ? 'country-pill--leader' : ''}`}
             >
-              <img
-                src={flagUrl}
-                style={{ width: '24px', height: '18px', borderRadius: '3px', objectFit: 'cover' }}
-                alt={country.country}
-                onError={(e) => { e.target.style.display = 'none' }}
-              />
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{country.country}</span>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)' }}>
-                {formatNumber(country.bookings)}
+              <span className="country-pill__flag-wrap">
+                <img
+                  src={flagUrl}
+                  className="country-pill__flag"
+                  alt={country.country}
+                  onError={(e) => { e.target.style.display = 'none' }}
+                />
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--success)', marginLeft: '2px' }}>▲</span>
+              <span className="country-pill__name">{country.country}</span>
+              <span className="country-pill__count">{formatNumber(country.bookings)}</span>
+              <span className="country-pill__trend" aria-hidden="true">▲</span>
             </div>
           )
         })}
         {remaining > 0 && (
-          <div style={{
-            background: 'var(--bg-void)', border: '1px solid var(--border)',
-            padding: '8px 14px', borderRadius: '100px',
-            fontSize: '12px', fontWeight: 600, color: 'var(--muted)', cursor: 'pointer',
-          }}>
+          <div className="country-pill country-pill--more glass-chip">
             +{remaining}
           </div>
+        )}
+        {displayCountries.length === 0 && (
+          <div className="countries-card__empty">No country activity yet today</div>
         )}
       </div>
     </div>
