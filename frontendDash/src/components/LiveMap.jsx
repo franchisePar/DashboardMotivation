@@ -431,7 +431,7 @@ export function LiveMap({ bookings = [], theme }) {
         labelLat={d => d.lat}
         labelLng={d => d.lng}
         labelText={d =>
-          `${d.name === 'MOROCCO HUB' ? 'MOROCCO' : d.name} · ${d.count} reservation${d.count === 1 ? '' : 's'}`
+          `${d.name === 'SPAIN HUB' ? 'SPAIN' : d.name} · ${d.count} reservation${d.count === 1 ? '' : 's'}`
         }
         labelSize={d => d.isHub ? 1.15 : 0.75}
         labelDotRadius={d => d.isHub ? 0.35 : 0.20}
