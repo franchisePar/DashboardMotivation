@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarCheck, CalendarClock, CalendarDays, Database, XCircle,
-  Search, X, ChevronRight, Globe2, RefreshCw, Info, MapPin, Clock, Hash,
+  Search, X, ChevronRight, RefreshCw, Info, MapPin, Clock, Hash,
 } from 'lucide-react'
 import { API_BASE } from '../useSocket'
 import { countryFlagUrl } from '../format'
 import { BrandLogo } from './BrandLogo'
+import { CountryPicker, displayCountry } from './CountryPicker'
 import './ReservationsPage.css'
 
 const PAGE_SIZE = 50
@@ -164,7 +165,7 @@ export function ReservationsPage({ refreshKey }) {
 
   const isKpiActive = (k) => period === k.apply.period && status === k.apply.status
 
-  const countryLabel = country === 'ALL' ? 'All countries' : country
+  const countryLabel = country === 'ALL' ? 'All countries' : displayCountry(country)
   const selectedCountryInfo = useMemo(
     () => countries.find((c) => c.country.toUpperCase() === country.toUpperCase()),
     [countries, country]
@@ -190,18 +191,7 @@ export function ReservationsPage({ refreshKey }) {
         </div>
 
         <div className="res-head__controls">
-          <label className="res-country">
-            <Flag country={country === 'ALL' ? null : country} size="sm" />
-            {country === 'ALL' && <Globe2 size={16} className="res-country__globe" />}
-            <select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Country">
-              <option value="ALL">All countries</option>
-              {countries.map((c) => (
-                <option key={c.country} value={c.country.toUpperCase()}>
-                  {c.country} ({c.total})
-                </option>
-              ))}
-            </select>
-          </label>
+          <CountryPicker value={country} countries={countries} onChange={setCountry} />
 
           <div className="res-seg" role="group" aria-label="Brand">
             {BRANDS.map((b) => (

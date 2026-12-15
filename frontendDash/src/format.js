@@ -99,6 +99,13 @@ const REST_COUNTRIES_API = 'https://restcountries.com/v3.1/name'
 
 // ── Map: NOM DU PAYS → CODE PAYS (2 lettres) ────────────
 const COUNTRY_CODE_MAP = {
+  // Names used in the reservations sheet that had no flag
+  'JAMAICA': 'jm',
+  'CYPRUS': 'cy',
+  'CYPRES': 'cy',
+  'CHYPRE': 'cy',
+  'CORFU': 'gr',
+  'CORFOU': 'gr',
   'ANTIGUA AND BARBUDA': 'ag',
   'ALBANIA': 'al',
   'ALGERIA': 'dz',
