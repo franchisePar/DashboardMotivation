@@ -10,6 +10,7 @@ const COLUMN_MAP = {
   COUNTRY: 3,
   RECEIVED_AT: 4
 };
+const CORE_COLUMN_COUNT = 5;
 
 function getAuthClient() {
   const privateKey = process.env.GOOGLE_PRIVATE_KEY
@@ -82,13 +83,29 @@ function parseDate(raw) {
   return null;
 }
 
+// YYYY-MM-DD in the server's local time zone (same rule the dashboard uses for "today")
+function dayKey(date) {
+  if (!date || isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("sv-SE");
+}
+
 function isToday(date) {
+  const key = dayKey(date);
+  return key !== null && key === dayKey(new Date());
+}
+
+function isYesterday(date) {
+  const key = dayKey(date);
+  if (key === null) return false;
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  return key === dayKey(y);
+}
+
+function isThisMonth(date) {
   if (!date || isNaN(date.getTime())) return false;
-
-  const dateStr = date.toLocaleDateString("sv-SE");
-  const todayStr = new Date().toLocaleDateString("sv-SE");
-
-  return dateStr === todayStr;
+  const now = new Date();
+  return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
 }
 
 async function fetchSheetData() {
@@ -98,11 +115,17 @@ async function fetchSheetData() {
 
     const response = await sheets.spreadsheets.values.get({
       spreadsheetId: process.env.GOOGLE_SHEET_ID,
-      range: "A2:E10000",
+      // Row 1 = headers. Columns A–E are the core fields (fixed positions);
+      // any extra columns n8n writes (F onwards) are read by their header
+      // name and exposed as reservation details.
+      range: "A1:Z10000",
     });
 
-    const rows = response.data.values || [];
-    console.log(`Fetched ${rows.length} rows from sheet`);
+    const [headerRow = [], ...rows] = response.data.values || [];
+    const extraHeaders = headerRow
+      .slice(CORE_COLUMN_COUNT)
+      .map((h, i) => String(h || "").trim() || `Column ${String.fromCharCode(65 + CORE_COLUMN_COUNT + i)}`);
+    console.log(`Fetched ${rows.length} rows from sheet (${extraHeaders.length} detail columns)`);
 
     return rows
       .filter((row) => row && row.length >= 3)
@@ -118,6 +141,12 @@ async function fetchSheetData() {
 
         const receivedAt = parseDate(row[COLUMN_MAP.RECEIVED_AT]);
 
+        const details = {};
+        extraHeaders.forEach((header, i) => {
+          const value = row[CORE_COLUMN_COUNT + i];
+          if (value !== undefined && String(value).trim() !== "") details[header] = String(value).trim();
+        });
+
         return {
           id: `row-${index}`,
           reservationNumber: row[COLUMN_MAP.RESERVATION_NUMBER] || "",
@@ -126,6 +155,7 @@ async function fetchSheetData() {
           country: row[COLUMN_MAP.COUNTRY] || "",
           receivedAtDate: receivedAt,
           isToday: isToday(receivedAt),
+          details,
         };
       });
   } catch (error) {
@@ -143,6 +173,7 @@ function buildDashboardData(reservations) {
   const confirmed = reservations.filter((r) => isConfirmed(r.status));
   const todayBookings = reservations.filter((r) => r.isToday);
   const todayConfirmed = todayBookings.filter((r) => isConfirmed(r.status));
+  const yesterdayConfirmed = confirmed.filter((r) => isYesterday(r.receivedAtDate));
 
   const thisMonthConfirmed = confirmed.filter((r) => {
     if (!r.receivedAtDate) return false;
@@ -161,7 +192,7 @@ function buildDashboardData(reservations) {
       brand,
       totalBookings: allBrandConfirmed.length,
       todayBookings: todayBrandConfirmed.length,
-      yesterdayBookings: 0,
+      yesterdayBookings: yesterdayConfirmed.filter((r) => r.brand === brand).length,
     };
   });
 
@@ -228,6 +259,7 @@ function buildDashboardData(reservations) {
     },
     todayStats: {
       totalBookings: todayConfirmed.length,
+      yesterdayBookings: yesterdayConfirmed.length,
       dailyGoal,
       dailyProgress,
     },
@@ -240,4 +272,90 @@ function buildDashboardData(reservations) {
   };
 }
 
-module.exports = { fetchSheetData, buildDashboardData };
+// ── Reservations explorer ───────────────────────────────
+// Filters: country, brand, status, period (today|yesterday|month|all|custom),
+// from/to (YYYY-MM-DD, with period=custom), q (search), limit, offset.
+// `summary` follows the country/brand filters only, so choosing a country
+// always shows its today / yesterday / this-month / total figures.
+function queryReservations(reservations, params = {}) {
+  const norm = (v) => String(v || "").toUpperCase().trim();
+  const country = norm(params.country);
+  const brand = norm(params.brand);
+  const status = norm(params.status);
+  const period = String(params.period || "all").toLowerCase();
+  const q = norm(params.q);
+  const limit = Math.min(Math.max(parseInt(params.limit) || 50, 1), 500);
+  const offset = Math.max(parseInt(params.offset) || 0, 0);
+
+  const isCancelled = (s) => ["CANCELED", "CANCELLED"].includes(norm(s));
+
+  const scoped = reservations.filter((r) =>
+    (!country || country === "ALL" || norm(r.country) === country) &&
+    (!brand || brand === "ALL" || r.brand === brand)
+  );
+
+  const scopedConfirmed = scoped.filter((r) => isConfirmed(r.status));
+  const summary = {
+    today: scopedConfirmed.filter((r) => isToday(r.receivedAtDate)).length,
+    yesterday: scopedConfirmed.filter((r) => isYesterday(r.receivedAtDate)).length,
+    thisMonth: scopedConfirmed.filter((r) => isThisMonth(r.receivedAtDate)).length,
+    total: scopedConfirmed.length,
+    cancelled: scoped.filter((r) => isCancelled(r.status)).length,
+  };
+
+  const inPeriod = (r) => {
+    const d = r.receivedAtDate;
+    if (period === "today") return isToday(d);
+    if (period === "yesterday") return isYesterday(d);
+    if (period === "month") return isThisMonth(d);
+    if (period === "custom") {
+      const key = dayKey(d);
+      if (!key) return false;
+      if (params.from && key < params.from) return false;
+      if (params.to && key > params.to) return false;
+      return true;
+    }
+    return true;
+  };
+
+  const matchesStatus = (r) => {
+    if (!status || status === "ALL") return true;
+    if (status === "CANCELLED" || status === "CANCELED") return isCancelled(r.status);
+    return norm(r.status) === status;
+  };
+
+  const matchesSearch = (r) => {
+    if (!q) return true;
+    if (norm(r.reservationNumber).includes(q) || norm(r.country).includes(q)) return true;
+    return Object.values(r.details || {}).some((v) => norm(v).includes(q));
+  };
+
+  const filtered = scoped
+    .filter((r) => inPeriod(r) && matchesStatus(r) && matchesSearch(r))
+    .sort((a, b) => (b.receivedAtDate?.getTime() || 0) - (a.receivedAtDate?.getTime() || 0));
+
+  // Country list (all brands/periods) for the picker, busiest first
+  const countryCounts = {};
+  reservations.forEach((r) => {
+    const c = String(r.country || "").trim();
+    if (!c) return;
+    const key = c.toUpperCase();
+    if (!countryCounts[key]) countryCounts[key] = { country: c, total: 0 };
+    if (isConfirmed(r.status)) countryCounts[key].total++;
+  });
+
+  const detailColumns = new Set();
+  reservations.forEach((r) => Object.keys(r.details || {}).forEach((k) => detailColumns.add(k)));
+
+  return {
+    summary,
+    countries: Object.values(countryCounts).sort((a, b) => b.total - a.total),
+    detailColumns: [...detailColumns],
+    totalItems: filtered.length,
+    items: filtered.slice(offset, offset + limit),
+    offset,
+    limit,
+  };
+}
+
+module.exports = { fetchSheetData, buildDashboardData, queryReservations };

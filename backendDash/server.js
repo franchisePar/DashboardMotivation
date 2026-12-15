@@ -7,11 +7,12 @@ require("dotenv").config();
 // ═══════════════════════════════════════════════════════════
 // FIXED: Load sheets.js normally — no cache hacking
 // ═══════════════════════════════════════════════════════════
-const { fetchSheetData, buildDashboardData } = require("./sheets");
+const { fetchSheetData, buildDashboardData, queryReservations } = require("./sheets");
 console.log("📄 sheets.js loaded successfully");
 
 // ── State ───────────────────────────────────────────────
 let cachedData = null;
+let cachedReservations = null; // raw rows from the last poll, reused by /api/reservations
 let lastRowCount = 0;
 let isFetching = false;
 
@@ -56,6 +57,7 @@ async function updateDashboard() {
     lastRowCount = currentRowCount;
 
     cachedData = dashboard;
+    cachedReservations = reservations;
     io.emit("dashboard_update", dashboard);
     console.log(`[${new Date().toLocaleTimeString()}] Updated — ${reservations.length} rows, ${dashboard.todayStats.totalBookings} today`);
   } catch (err) {
@@ -83,6 +85,18 @@ app.get("/api/dashboard", async (req, res) => {
   } catch (err) {
     console.error("API error:", err.message);
     console.error("Stack:", err.stack);  // FIXED: Log full stack
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Reservations explorer — served from the last poll, so it costs no extra
+// Google Sheets quota. Falls back to a fresh fetch before the first poll.
+app.get("/api/reservations", async (req, res) => {
+  try {
+    if (!cachedReservations) cachedReservations = await fetchSheetData();
+    res.json(queryReservations(cachedReservations, req.query));
+  } catch (err) {
+    console.error("API /api/reservations error:", err.message);
     res.status(500).json({ error: err.message });
   }
 });

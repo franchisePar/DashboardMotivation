@@ -1,11 +1,18 @@
 import { useState, useEffect } from 'react'
 import {
-  Zap, Calendar, MapPin, Car, FileText,
+  Zap, Calendar, MapPin, Car, FileText, ClipboardList,
   BarChart3, Bell, Users, Settings, Sun, Moon,
 } from 'lucide-react'
 
-export function Sidebar() {
-  const [activeLabel, setActiveLabel] = useState('Live Dashboard')
+// `activeLabel` / `onNavigate` are optional: when App passes them the sidebar
+// drives page switching; otherwise it keeps its own highlight state as before.
+export function Sidebar({ activeLabel: controlledLabel, onNavigate } = {}) {
+  const [localLabel, setLocalLabel] = useState('Live Dashboard')
+  const activeLabel = controlledLabel ?? localLabel
+  const setActiveLabel = (label) => {
+    setLocalLabel(label)
+    onNavigate?.(label)
+  }
   const [theme, setTheme] = useState(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('theme')
@@ -24,7 +31,7 @@ export function Sidebar() {
 
   const navItems = [
     { icon: Zap, label: 'Live Dashboard', brand: 'united' },
-    { icon: Calendar, label: 'Reservations', brand: 'united' },
+    { icon: ClipboardList, label: 'Reservations', brand: 'united' },
     { icon: Calendar, label: 'Calendar', brand: 'united' },
     { icon: MapPin, label: 'Locations', brand: 'movis' },
     { icon: Car, label: 'Fleet', brand: 'movis' },

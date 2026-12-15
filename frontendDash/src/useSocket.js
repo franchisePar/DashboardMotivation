@@ -2,6 +2,8 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { io } from 'socket.io-client'
 
 const SOCKET_URL = import.meta.env.VITE_BACKEND_URL || 'https://dashboardmotivation.onrender.com'
+// Same backend serves the REST endpoints (e.g. /api/reservations)
+export const API_BASE = SOCKET_URL
 //const SOCKET_URL = 'http://localhost:5173'
 export function useSocket() {
   const [connected, setConnected]     = useState(false)

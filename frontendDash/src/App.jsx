@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSocket } from './useSocket'
 import { Sidebar } from './components/Sidebar'
 import { Header } from './components/Header'
@@ -8,6 +8,7 @@ import { BrandStats } from './components/BrandStats'
 import { CountryLeaderboard } from './components/CountryLeaderboard'
 import { HourlyChart } from './components/HourlyChart'
 import { RecentBookings } from './components/RecentBookings'
+import { ReservationsPage } from './components/ReservationsPage'
 import { NotificationToast, useAudioUnlock } from './components/NotificationToast'
 import { SkeletonLoader } from './components/SkeletonLoader'
 import { brandLogo } from './format'
@@ -26,6 +27,8 @@ const TOP_BRAND_ACCENT = {
 function App() {
   useAudioUnlock()
   const { connected, data, loading, lastUpdated, newBookings, clearNewBooking, requestRefresh } = useSocket()
+  const [activePage, setActivePage] = useState('Live Dashboard')
+  const showReservations = activePage === 'Reservations'
 
   const stats = data?.todayStats || {}
   const backendBrandStats = data?.brandStats || {}
@@ -51,6 +54,20 @@ function App() {
   }, [backendBrandStats])
 
   const todayCount = stats.totalBookings || 0
+
+  // "vs yesterday" from real data (backend sends todayStats.yesterdayBookings)
+  const yesterdayCount = stats.yesterdayBookings
+  let todayTrend = 'up'
+  let todayTrendValue = '+0% vs yesterday'
+  if (typeof yesterdayCount === 'number') {
+    if (yesterdayCount > 0) {
+      const pct = Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100)
+      todayTrend = pct < 0 ? 'down' : 'up'
+      todayTrendValue = `${pct >= 0 ? '+' : ''}${pct}% vs yesterday`
+    } else {
+      todayTrendValue = `${yesterdayCount} yesterday`
+    }
+  }
   const totalThisMonth = data?.meta?.totalThisMonth ?? data?.meta?.totalReservations ?? 0
   const countryStats = data?.todayCountryStats || data?.countryStats || []
   const hourlyData = data?.hourlyData || []
@@ -90,18 +107,22 @@ function App() {
 
   return (
     <div className="app-container">
-      <Sidebar />
+      <Sidebar activeLabel={activePage} onNavigate={setActivePage} />
       <div className="main-area">
         <Header connected={connected} lastUpdated={lastUpdated} onRefresh={requestRefresh} />
-        <main className="app-main">
+        {showReservations && (
+          <ReservationsPage refreshKey={lastUpdated?.getTime()} />
+        )}
+        {/* Dashboard stays mounted (hidden) so the globe keeps its state */}
+        <main className="app-main" hidden={showReservations}>
           <section className="kpi-row">
             <StatCard
               label="Reservations Today"
               value={todayCount}
               icon={<CalendarCheck size={20} />}
               color="var(--stat-blue)"
-              trend="up"
-              trendValue="+0% vs yesterday"
+              trend={todayTrend}
+              trendValue={todayTrendValue}
               sparklineColor="var(--stat-blue)"
             />
             <StatCard
