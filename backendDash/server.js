@@ -7,7 +7,7 @@ require("dotenv").config();
 // ═══════════════════════════════════════════════════════════
 // FIXED: Load sheets.js normally — no cache hacking
 // ═══════════════════════════════════════════════════════════
-const { fetchSheetData, buildDashboardData, queryReservations } = require("./sheets");
+const { fetchSheetData, buildDashboardData, queryReservations, queryLocations } = require("./sheets");
 console.log("📄 sheets.js loaded successfully");
 
 // ── State ───────────────────────────────────────────────
@@ -97,6 +97,17 @@ app.get("/api/reservations", async (req, res) => {
     res.json(queryReservations(cachedReservations, req.query));
   } catch (err) {
     console.error("API /api/reservations error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Locations (reservations per pick-up airport, with map coordinates)
+app.get("/api/locations", async (req, res) => {
+  try {
+    if (!cachedReservations) cachedReservations = await fetchSheetData();
+    res.json(queryLocations(cachedReservations, req.query));
+  } catch (err) {
+    console.error("API /api/locations error:", err.message);
     res.status(500).json({ error: err.message });
   }
 });

@@ -1,4 +1,5 @@
 const { google } = require("googleapis");
+const { resolveLocation, pickupOf, detail, PICKUP_DATE, DROPOFF_LOC, DROPOFF_DATE } = require("./locations");
 require("dotenv").config();
 
 const SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"];
@@ -292,9 +293,11 @@ function queryReservations(reservations, params = {}) {
 
   const isCancelled = (s) => ["CANCELED", "CANCELLED"].includes(norm(s));
 
+  const location = String(params.location || "").trim();
   const scoped = reservations.filter((r) =>
     (!country || country === "ALL" || norm(r.country) === country) &&
-    (!brand || brand === "ALL" || r.brand === brand)
+    (!brand || brand === "ALL" || r.brand === brand) &&
+    (!location || pickupOf(r)?.key === location)
   );
 
   const scopedConfirmed = scoped.filter((r) => isConfirmed(r.status));
@@ -361,4 +364,110 @@ function queryReservations(reservations, params = {}) {
   };
 }
 
-module.exports = { fetchSheetData, buildDashboardData, queryReservations };
+// ── Locations: reservations grouped by pick-up airport ──────────────
+function queryLocations(reservations, params = {}) {
+  const norm = (v) => String(v || "").toUpperCase().trim();
+  const brand = norm(params.brand);
+  const period = String(params.period || "all").toLowerCase();
+  const isCancelled = (s) => ["CANCELED", "CANCELLED"].includes(norm(s));
+  const inPeriod = (d) =>
+    period === "today" ? isToday(d) :
+    period === "yesterday" ? isYesterday(d) :
+    period === "month" ? isThisMonth(d) : true;
+  const sameDay = (raw, test) => test(parseDate(raw));
+  const in7Days = (raw) => {
+    const d = parseDate(raw);
+    if (!d) return false;
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const end = new Date(start); end.setDate(end.getDate() + 8);
+    return d >= start && d < end;
+  };
+
+  const map = new Map();
+  const entry = (loc) => {
+    if (!map.has(loc.key)) {
+      map.set(loc.key, {
+        ...loc,
+        names: {},
+        sheetCountries: {},
+        reservations: 0, cancelled: 0, today: 0, thisMonth: 0,
+        byBrand: { UNITED: 0, MOVIS: 0, DRIVO: 0 },
+        pickupsToday: 0, returnsToday: 0, upcoming7d: 0,
+        lastReservationAt: null,
+      });
+    }
+    return map.get(loc.key);
+  };
+
+  let unassigned = 0;
+  const brandTotals = { UNITED: 0, MOVIS: 0, DRIVO: 0 };
+
+  for (const r of reservations) {
+    if (brand && brand !== "ALL" && r.brand !== brand) continue;
+    const confirmed = isConfirmed(r.status);
+    const pick = pickupOf(r);
+    if (!pick) { if (confirmed && inPeriod(r.receivedAtDate)) unassigned++; continue; }
+    const e = entry(pick);
+    e.names[pick.name] = (e.names[pick.name] || 0) + 1;
+    if (r.country) e.sheetCountries[r.country] = (e.sheetCountries[r.country] || 0) + 1;
+
+    if (isCancelled(r.status)) { if (inPeriod(r.receivedAtDate)) e.cancelled++; continue; }
+    if (!confirmed) continue;
+
+    // operational counts follow the pick-up / drop-off dates, not the period
+    const pDate = detail(r, PICKUP_DATE);
+    if (sameDay(pDate, isToday)) e.pickupsToday++;
+    if (in7Days(pDate)) e.upcoming7d++;
+    if (isToday(r.receivedAtDate)) e.today++;
+    if (isThisMonth(r.receivedAtDate)) e.thisMonth++;
+    const t = r.receivedAtDate?.getTime?.() || 0;
+    if (t > (e.lastReservationAt || 0)) e.lastReservationAt = t;
+
+    if (inPeriod(r.receivedAtDate)) {
+      e.reservations++;
+      if (e.byBrand[r.brand] !== undefined) e.byBrand[r.brand]++;
+      if (brandTotals[r.brand] !== undefined) brandTotals[r.brand]++;
+    }
+
+    // returns: drop-off at this or another location today
+    const drop = resolveLocation(detail(r, DROPOFF_LOC)) || pick;
+    if (sameDay(detail(r, DROPOFF_DATE), isToday)) entry(drop).returnsToday++;
+  }
+
+  const top = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  let items = [...map.values()].map((e) => {
+    const { names, sheetCountries, ...rest } = e;
+    return {
+      ...rest,
+      name: top(names) || e.name,
+      sheetCountry: top(sheetCountries),
+      lastReservationAt: e.lastReservationAt ? new Date(e.lastReservationAt).toISOString() : null,
+    };
+  });
+
+  const q = norm(params.q);
+  const all = items;
+  if (q) {
+    items = items.filter((l) =>
+      [l.code, l.name, l.airportName, l.city, l.sheetCountry].some((v) => norm(v).includes(q)));
+  }
+  items.sort((a, b) => b.reservations - a.reservations || b.pickupsToday - a.pickupsToday || a.name.localeCompare(b.name));
+
+  const active = all.filter((l) => l.reservations > 0 || l.pickupsToday > 0 || l.returnsToday > 0);
+  const brandLocations = (b) => all.filter((l) => l.byBrand[b] > 0).length;
+  return {
+    summary: {
+      locations: active.length,
+      countries: new Set(active.map((l) => l.countryCode || norm(l.sheetCountry)).filter(Boolean)).size,
+      reservations: all.reduce((s, l) => s + l.reservations, 0),
+      pickupsToday: all.reduce((s, l) => s + l.pickupsToday, 0),
+      returnsToday: all.reduce((s, l) => s + l.returnsToday, 0),
+      unassigned,
+      unmapped: active.filter((l) => l.lat == null).length,
+      byBrand: Object.fromEntries(Object.keys(brandTotals).map((b) => [b, { locations: brandLocations(b), reservations: brandTotals[b] }])),
+    },
+    items,
+  };
+}
+
+module.exports = { fetchSheetData, buildDashboardData, queryReservations, queryLocations };

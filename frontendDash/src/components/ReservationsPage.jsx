@@ -64,7 +64,9 @@ function StatusPill({ status }) {
   )
 }
 
-export function ReservationsPage({ refreshKey }) {
+// `location` ({ key, name, code }) narrows the list to one pick-up
+// location — set when "View reservations" is used on the Locations page.
+export function ReservationsPage({ refreshKey, location = null, onClearLocation }) {
   const [country, setCountry] = useState('ALL')
   const [brand, setBrand] = useState('ALL')
   const [status, setStatus] = useState('ALL')
@@ -99,6 +101,7 @@ export function ReservationsPage({ refreshKey }) {
       if (to) params.set('to', to)
     }
     if (debouncedSearch) params.set('q', debouncedSearch)
+    if (location?.key) params.set('location', location.key)
     return params.toString()
   }
 
@@ -129,7 +132,7 @@ export function ReservationsPage({ refreshKey }) {
 
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [country, brand, status, period, from, to, debouncedSearch, refreshKey, reloadTick])
+  }, [country, brand, status, period, from, to, debouncedSearch, refreshKey, reloadTick, location?.key])
 
   const loadMore = () => {
     setLoadingMore(true)
@@ -174,9 +177,10 @@ export function ReservationsPage({ refreshKey }) {
   const resetFilters = () => {
     setCountry('ALL'); setBrand('ALL'); setStatus('ALL'); setPeriod('all')
     setFrom(''); setTo(''); setSearch('')
+    onClearLocation?.()
   }
 
-  const hasFilters = country !== 'ALL' || brand !== 'ALL' || status !== 'ALL' || period !== 'all' || search
+  const hasFilters = country !== 'ALL' || brand !== 'ALL' || status !== 'ALL' || period !== 'all' || search || location
 
   return (
     <main className="res-page">
@@ -271,6 +275,14 @@ export function ReservationsPage({ refreshKey }) {
               <button className="res-search__clear" onClick={() => setSearch('')} aria-label="Clear search"><X size={14} /></button>
             )}
           </label>
+
+          {location && (
+            <span className="res-loc-chip">
+              <MapPin size={13} />
+              {location.name}{location.code ? ` · ${location.code}` : ''}
+              <button onClick={onClearLocation} aria-label="Remove location filter"><X size={12} /></button>
+            </span>
+          )}
 
           <div className="res-filters__meta">
             <span>{loading ? 'Loading…' : `${totalItems.toLocaleString()} result${totalItems === 1 ? '' : 's'}`}</span>

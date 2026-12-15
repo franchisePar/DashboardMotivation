@@ -9,6 +9,7 @@ import { CountryLeaderboard } from './components/CountryLeaderboard'
 import { HourlyChart } from './components/HourlyChart'
 import { RecentBookings } from './components/RecentBookings'
 import { ReservationsPage } from './components/ReservationsPage'
+import { LocationsPage } from './components/LocationsPage'
 import { NotificationToast, useAudioUnlock } from './components/NotificationToast'
 import { SkeletonLoader } from './components/SkeletonLoader'
 import { brandLogo } from './format'
@@ -29,6 +30,13 @@ function App() {
   const { connected, data, loading, lastUpdated, newBookings, clearNewBooking, requestRefresh } = useSocket()
   const [activePage, setActivePage] = useState('Live Dashboard')
   const showReservations = activePage === 'Reservations'
+  const showLocations = activePage === 'Locations'
+  // pick-up location handed from the Locations page to the Reservations page
+  const [reservationLocation, setReservationLocation] = useState(null)
+  const navigate = (label) => {
+    if (label === 'Reservations') setReservationLocation(null)
+    setActivePage(label)
+  }
 
   const stats = data?.todayStats || {}
   const backendBrandStats = data?.brandStats || {}
@@ -107,14 +115,27 @@ function App() {
 
   return (
     <div className="app-container">
-      <Sidebar activeLabel={activePage} onNavigate={setActivePage} />
+      <Sidebar activeLabel={activePage} onNavigate={navigate} />
       <div className="main-area">
         <Header connected={connected} lastUpdated={lastUpdated} onRefresh={requestRefresh} />
         {showReservations && (
-          <ReservationsPage refreshKey={lastUpdated?.getTime()} />
+          <ReservationsPage
+            refreshKey={lastUpdated?.getTime()}
+            location={reservationLocation}
+            onClearLocation={() => setReservationLocation(null)}
+          />
+        )}
+        {showLocations && (
+          <LocationsPage
+            refreshKey={lastUpdated?.getTime()}
+            onViewReservations={(loc) => {
+              setReservationLocation({ key: loc.key, name: loc.name, code: loc.code })
+              setActivePage('Reservations')
+            }}
+          />
         )}
         {/* Dashboard stays mounted (hidden) so the globe keeps its state */}
-        <main className="app-main" hidden={showReservations}>
+        <main className="app-main" hidden={showReservations || showLocations}>
           <section className="kpi-row">
             <StatCard
               label="Reservations Today"
