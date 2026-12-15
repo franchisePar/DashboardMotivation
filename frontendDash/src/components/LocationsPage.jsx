@@ -17,41 +17,33 @@ const PERIODS = [
   { id: 'today', label: 'Today' },
 ]
 
-// Free basemaps that need no API key. Attribution is shown on the map.
+// Free Esri basemaps that need no API key (CARTO now requires one).
+// Light/dark gray canvas for the map view, World Imagery for satellite,
+// each with Esri's matching place-name overlay. Attribution shows on the map.
+const esri = (service, maxzoom = 16) => ({
+  type: 'raster',
+  tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`],
+  tileSize: 256,
+  maxzoom,
+})
+const ESRI_CREDIT = 'Tiles © <a href="https://www.esri.com">Esri</a>'
 const MAP_STYLE = {
   version: 8,
   sources: {
-    light: {
-      type: 'raster',
-      tiles: ['a', 'b', 'c', 'd'].map((s) => `https://${s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png`),
-      tileSize: 256,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
-    },
-    dark: {
-      type: 'raster',
-      tiles: ['a', 'b', 'c', 'd'].map((s) => `https://${s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png`),
-      tileSize: 256,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
-    },
-    satellite: {
-      type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      tileSize: 256,
-      maxzoom: 18,
-      attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
-    },
-    labels: {
-      type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
-      tileSize: 256,
-      maxzoom: 18,
-    },
+    light: { ...esri('Canvas/World_Light_Gray_Base'), attribution: `${ESRI_CREDIT} — Esri, HERE, Garmin, © OpenStreetMap contributors` },
+    lightLabels: esri('Canvas/World_Light_Gray_Reference'),
+    dark: { ...esri('Canvas/World_Dark_Gray_Base'), attribution: `${ESRI_CREDIT} — Esri, HERE, Garmin, © OpenStreetMap contributors` },
+    darkLabels: esri('Canvas/World_Dark_Gray_Reference'),
+    satellite: { ...esri('World_Imagery', 18), attribution: `${ESRI_CREDIT} — Maxar, Earthstar Geographics` },
+    satLabels: esri('Reference/World_Boundaries_and_Places', 18),
   },
   layers: [
     { id: 'light', type: 'raster', source: 'light' },
+    { id: 'lightLabels', type: 'raster', source: 'lightLabels' },
     { id: 'dark', type: 'raster', source: 'dark', layout: { visibility: 'none' } },
+    { id: 'darkLabels', type: 'raster', source: 'darkLabels', layout: { visibility: 'none' } },
     { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } },
-    { id: 'labels', type: 'raster', source: 'labels', layout: { visibility: 'none' } },
+    { id: 'satLabels', type: 'raster', source: 'satLabels', layout: { visibility: 'none' } },
   ],
 }
 
@@ -190,10 +182,12 @@ export function LocationsPage({ refreshKey, onViewReservations }) {
     const map = mapRef.current
     if (!map || !mapReady) return
     const show = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
-    show('light', mapMode === 'map' && theme === 'light')
-    show('dark', mapMode === 'map' && theme === 'dark')
-    show('satellite', mapMode === 'satellite')
-    show('labels', mapMode === 'satellite')
+    const light = mapMode === 'map' && theme === 'light'
+    const dark = mapMode === 'map' && theme === 'dark'
+    const sat = mapMode === 'satellite'
+    show('light', light); show('lightLabels', light)
+    show('dark', dark); show('darkLabels', dark)
+    show('satellite', sat); show('satLabels', sat)
   }, [mapMode, theme, mapReady])
 
   // markers
