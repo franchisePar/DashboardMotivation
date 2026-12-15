@@ -8,6 +8,7 @@ require("dotenv").config();
 // FIXED: Load sheets.js normally — no cache hacking
 // ═══════════════════════════════════════════════════════════
 const { fetchSheetData, buildDashboardData, queryReservations, queryLocations } = require("./sheets");
+const { queryAnalytics } = require("./analytics");
 console.log("📄 sheets.js loaded successfully");
 
 // ── State ───────────────────────────────────────────────
@@ -108,6 +109,17 @@ app.get("/api/locations", async (req, res) => {
     res.json(queryLocations(cachedReservations, req.query));
   } catch (err) {
     console.error("API /api/locations error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Analytics: every statistic for a date range, compared with the previous period
+app.get("/api/analytics", async (req, res) => {
+  try {
+    if (!cachedReservations) cachedReservations = await fetchSheetData();
+    res.json(queryAnalytics(cachedReservations, req.query));
+  } catch (err) {
+    console.error("API /api/analytics error:", err.message);
     res.status(500).json({ error: err.message });
   }
 });

@@ -10,6 +10,7 @@ import { HourlyChart } from './components/HourlyChart'
 import { RecentBookings } from './components/RecentBookings'
 import { ReservationsPage } from './components/ReservationsPage'
 import { LocationsPage } from './components/LocationsPage'
+import { AnalyticsPage } from './components/AnalyticsPage'
 import { NotificationToast, useAudioUnlock } from './components/NotificationToast'
 import { SkeletonLoader } from './components/SkeletonLoader'
 import { brandLogo } from './format'
@@ -31,6 +32,7 @@ function App() {
   const [activePage, setActivePage] = useState('Live Dashboard')
   const showReservations = activePage === 'Reservations'
   const showLocations = activePage === 'Locations'
+  const showAnalytics = activePage === 'Analytics'
   // pick-up location handed from the Locations page to the Reservations page
   const [reservationLocation, setReservationLocation] = useState(null)
   const navigate = (label) => {
@@ -125,6 +127,7 @@ function App() {
             onClearLocation={() => setReservationLocation(null)}
           />
         )}
+        {showAnalytics && <AnalyticsPage refreshKey={lastUpdated?.getTime()} />}
         {showLocations && (
           <LocationsPage
             refreshKey={lastUpdated?.getTime()}
@@ -135,7 +138,7 @@ function App() {
           />
         )}
         {/* Dashboard stays mounted (hidden) so the globe keeps its state */}
-        <main className="app-main" hidden={showReservations || showLocations}>
+        <main className="app-main" hidden={showReservations || showLocations || showAnalytics}>
           <section className="kpi-row">
             <StatCard
               label="Reservations Today"

@@ -470,4 +470,4 @@ function queryLocations(reservations, params = {}) {
   };
 }
 
-module.exports = { fetchSheetData, buildDashboardData, queryReservations, queryLocations };
+module.exports = { fetchSheetData, buildDashboardData, queryReservations, queryLocations, parseDate, isConfirmed, dayKey };
