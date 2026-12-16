@@ -139,7 +139,7 @@ function SingleToast({ booking, onDismiss }) {
       audio.play().catch((err) => console.error('[toast] play failed:', err))
     }
 
-    const canvas = prefs.confetti ? canvasRef.current : null
+    const canvas = prefs.confetti && document.documentElement.dataset.perf !== 'lite' ? canvasRef.current : null
     let animationFrameId
     let isActive = true
 

@@ -2,6 +2,7 @@
 // Every page reads them through getSettings()/useSettings(); saving
 // broadcasts a "dashboard-settings" event so open pages update at once.
 import { useEffect, useState } from 'react'
+import { isScreenMode } from './display'
 
 const KEY = 'dashboardSettings'
 export const SETTINGS_EVENT = 'dashboard-settings'
@@ -24,6 +25,12 @@ export const DEFAULTS = {
   popupSeconds: 9,
   // Data
   liveRefresh: true,
+  // Screen & performance
+  performance: 'auto', // 'auto' | 'full' | 'lite'
+  rotate: false, // screens: cycle through pages, mostly on the live dashboard
+  rotatePages: ['Analytics', 'Locations'],
+  rotateLiveSeconds: 180,
+  rotatePageSeconds: 30,
 }
 
 function legacyTheme() {
@@ -45,7 +52,8 @@ export function resolveTheme(theme) {
 }
 
 export function applyAppearance(s = getSettings()) {
-  const theme = resolveTheme(s.theme)
+  // wall screens always use the darkest theme
+  const theme = isScreenMode() ? 'dark' : resolveTheme(s.theme)
   document.documentElement.setAttribute('data-theme', theme)
   document.documentElement.setAttribute('data-glass', s.glass)
   try { localStorage.setItem('theme', theme) } catch { /* private mode */ }

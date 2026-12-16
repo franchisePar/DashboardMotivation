@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import {
   MapPin, Search, X, ChevronRight, Plane, CalendarCheck, CalendarClock, ArrowDownLeft,
   ArrowUpRight, Layers, Satellite, Plus, Minus, Maximize2, ExternalLink, ClipboardList,

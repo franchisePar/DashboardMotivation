@@ -1,24 +1,31 @@
-import { useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSocket } from './useSocket'
 import { Sidebar } from './components/Sidebar'
 import { Header } from './components/Header'
 import { StatCard } from './components/StatCard'
-import { LiveMap } from './components/LiveMap'
 import { BrandStats } from './components/BrandStats'
 import { CountryLeaderboard } from './components/CountryLeaderboard'
 import { HourlyChart } from './components/HourlyChart'
 import { RecentBookings } from './components/RecentBookings'
-import { ReservationsPage } from './components/ReservationsPage'
-import { LocationsPage } from './components/LocationsPage'
-import { AnalyticsPage } from './components/AnalyticsPage'
-import { SettingsPage } from './components/SettingsPage'
-import { getSettings, useSettings } from './settings'
+import { applyAppearance, getSettings, useSettings } from './settings'
+import { setScreenMode, startFpsProbe, useDisplay } from './display'
+import { useRotation, useScreenRuntime } from './screen'
 import { NotificationToast, useAudioUnlock } from './components/NotificationToast'
 import { SkeletonLoader } from './components/SkeletonLoader'
 import { brandLogo } from './format'
-import { CalendarCheck, Globe, Trophy } from 'lucide-react'
+import { CalendarCheck, Globe, MonitorOff, Trophy } from 'lucide-react'
 import './App.css'
 import { BrandLogo } from './components/BrandLogo'
+
+// Heavy parts load on demand so the first screen appears quickly
+const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
+const LiveMap = named(() => import('./components/LiveMap'), 'LiveMap')
+const ReservationsPage = named(() => import('./components/ReservationsPage'), 'ReservationsPage')
+const LocationsPage = named(() => import('./components/LocationsPage'), 'LocationsPage')
+const AnalyticsPage = named(() => import('./components/AnalyticsPage'), 'AnalyticsPage')
+const SettingsPage = named(() => import('./components/SettingsPage'), 'SettingsPage')
+
+const PageLoading = () => <div className="page-loading">Loading…</div>
 
 // Sparkline accent for the "Top Brand Today" card follows the winning brand
 const TOP_BRAND_ACCENT = {
@@ -32,7 +39,31 @@ function App() {
   useAudioUnlock()
   const { connected, data, loading, lastUpdated, newBookings, clearNewBooking, requestRefresh } = useSocket()
   const settings = useSettings()
-  const [activePage, setActivePage] = useState(() => getSettings().startPage || 'Live Dashboard')
+  const display = useDisplay(settings.performance)
+  const lite = display.perf === 'lite'
+  // screens start on (and come back to) the live dashboard
+  const [activePage, setActivePage] = useState(() => (display.screen ? 'Live Dashboard' : getSettings().startPage || 'Live Dashboard'))
+
+  // the darkest theme follows screen mode on and off
+  useEffect(() => {
+    applyAppearance()
+    if (display.screen) setActivePage('Live Dashboard') // no side menu on screens
+  }, [display.screen])
+  // measure the frame rate once the dashboard is up; too slow -> lite
+  useEffect(() => startFpsProbe(settings.performance), [settings.performance])
+
+  const { updateAvailable, dismissUpdate } = useScreenRuntime({
+    screen: display.screen, connected, lastUpdated, requestRefresh,
+  })
+  const goTo = useCallback((page) => setActivePage(page), [])
+  useRotation({
+    enabled: display.screen && settings.rotate,
+    pages: settings.rotatePages,
+    liveSeconds: settings.rotateLiveSeconds,
+    pageSeconds: settings.rotatePageSeconds,
+    activePage,
+    setActivePage: goTo,
+  })
   const showReservations = activePage === 'Reservations'
   const showLocations = activePage === 'Locations'
   const showAnalytics = activePage === 'Analytics'
@@ -126,6 +157,7 @@ function App() {
       <Sidebar activeLabel={activePage} onNavigate={navigate} />
       <div className="main-area">
         <Header connected={connected} lastUpdated={lastUpdated} onRefresh={requestRefresh} />
+        <Suspense fallback={<PageLoading />}>
         {showReservations && (
           <ReservationsPage
             refreshKey={refreshKey}
@@ -151,6 +183,7 @@ function App() {
             }}
           />
         )}
+        </Suspense>
         {/* Dashboard stays mounted (hidden) so the globe keeps its state */}
         <main className="app-main" hidden={showReservations || showLocations || showAnalytics || showSettings}>
           <section className="kpi-row">
@@ -198,7 +231,13 @@ function App() {
             <div className="map-card glass-panel">
               <span className="map-card__ambient" aria-hidden="true" />
               <div className="map-card__inner">
-                <LiveMap bookings={allReservations} />
+                <Suspense fallback={null}>
+                  <LiveMap
+                    bookings={allReservations}
+                    lite={lite}
+                    active={!(showReservations || showLocations || showAnalytics || showSettings)}
+                  />
+                </Suspense>
               </div>
               <BrandStats stats={brandStats} />
             </div>
@@ -211,6 +250,20 @@ function App() {
           </section>
         </main>
       </div>
+
+      {display.screen && (
+        <button className="screen-exit" onClick={() => setScreenMode(false)} title="Leave screen mode on this device">
+          <MonitorOff size={15} /> Exit screen mode
+        </button>
+      )}
+
+      {updateAvailable && (
+        <div className="update-banner" role="status">
+          A new version of the dashboard is available.
+          <button onClick={() => window.location.reload()}>Reload</button>
+          <button className="update-banner__later" onClick={dismissUpdate}>Later</button>
+        </div>
+      )}
 
       <div className="toast-container">
         {newBookings

@@ -3,10 +3,11 @@ import {
   Settings2, Home, Tag, CalendarRange, ListOrdered, Palette, Sun, Moon, Monitor, Layers,
   Bell, BellRing, Volume2, PartyPopper, Ban, Timer, RefreshCw, Download, RotateCcw, Check,
   Server, Database, Wifi, WifiOff, Clock, Activity, Users, ShieldAlert, ArrowRight, MapPin,
-  ClipboardList, BarChart3, Zap, Play, AlertTriangle, Columns3,
+  ClipboardList, BarChart3, Zap, Play, AlertTriangle, Columns3, Tv, Gauge, Repeat, Link2, Copy,
 } from 'lucide-react'
 import { API_BASE } from '../useSocket'
 import { DEFAULTS, getSettings, saveSettings, resetSettings, useSettings } from '../settings'
+import { clearAutoLite, setScreenMode, useDisplay } from '../display'
 import { playTestSound } from './NotificationToast'
 import { BrandLogo } from './BrandLogo'
 import pkg from '../../package.json'
@@ -148,7 +149,13 @@ export function SettingsPage({ connected, lastUpdated, onRefresh, onNavigate }) 
   // keep the draft in step when settings change elsewhere (sidebar theme toggle)
   useEffect(() => { setDraft((d) => ({ ...d, theme: saved.theme })) }, [saved.theme])
 
-  const dirty = useMemo(() => Object.keys(DEFAULTS).some((k) => draft[k] !== saved[k]), [draft, saved])
+  const dirty = useMemo(() => Object.keys(DEFAULTS).some((k) => JSON.stringify(draft[k]) !== JSON.stringify(saved[k])), [draft, saved])
+  const display = useDisplay(saved.performance)
+  const screenLink = `${window.location.origin}/?tv=1`
+  const toggleRotatePage = (page) => setDraft((d) => {
+    const cur = d.rotatePages || []
+    return { ...d, rotatePages: cur.includes(page) ? cur.filter((p) => p !== page) : [...cur, page] }
+  })
   const set = (k) => (v) => setDraft((d) => ({ ...d, [k]: v }))
 
   const flash = (msg, tone = 'good') => {
@@ -251,6 +258,72 @@ export function SettingsPage({ connected, lastUpdated, onRefresh, onNavigate }) 
                 onChange={set('glass')}
                 options={[{ id: 'glass', label: 'Liquid glass' }, { id: 'solid', label: 'Solid' }]}
               />
+            </Row>
+          </section>
+
+          {/* ── Screens ── */}
+          <section className="set-card glass-panel">
+            <h2><Tv size={16} /> Screen &amp; performance</h2>
+            <Row icon={Tv} title="Screen mode on this device" desc="For an office or partner TV: darkest theme, no side menu, bigger numbers, hidden cursor, and it repairs itself (reconnects, reloads at night and after a new version). Applies at once.">
+              <button
+                type="button"
+                className={`set-btn ${display.screen ? '' : 'set-btn--primary'}`}
+                onClick={() => { setScreenMode(!display.screen); flash(display.screen ? 'Screen mode off' : 'Screen mode on') }}
+              >
+                <Tv size={14} /> {display.screen ? 'Turn off' : 'Turn on'}
+              </button>
+            </Row>
+            <Row icon={Link2} title="Link for a TV" desc="Open this address on any TV or computer to start it directly in screen mode. Add ?tv=0 instead to turn it off.">
+              <div className="set-linkbox">
+                <code>{screenLink}</code>
+                <button
+                  type="button"
+                  className="set-btn set-btn--icon"
+                  title="Copy link"
+                  aria-label="Copy link"
+                  onClick={() => navigator.clipboard?.writeText(screenLink).then(() => flash('Link copied'), () => flash('Copy failed: select the text instead', 'bad'))}
+                ><Copy size={14} /></button>
+              </div>
+            </Row>
+            <Row
+              icon={Gauge}
+              title="Performance"
+              desc={`Lite turns off blur, animation and confetti and draws a lighter globe, for TVs and older computers. Automatic chooses for each device. Now: ${display.perf === 'lite' ? 'lite' : 'full'}.`}
+            >
+              <div className="set-perf">
+                <Segmented
+                  label="Performance"
+                  value={draft.performance}
+                  onChange={set('performance')}
+                  options={[{ id: 'auto', label: 'Automatic' }, { id: 'full', label: 'Full' }, { id: 'lite', label: 'Lite' }]}
+                />
+                {saved.performance === 'auto' && display.perf === 'lite' && (
+                  <button type="button" className="set-link" onClick={() => { clearAutoLite(); window.location.reload() }}>Measure again</button>
+                )}
+              </div>
+            </Row>
+            <Row icon={Repeat} title="Rotate pages on screens" desc="Screens stay on the live dashboard and visit the pages below for a short time, then come back." >
+              <Toggle label="Rotate pages" checked={draft.rotate} onChange={set('rotate')} />
+            </Row>
+            <Row icon={ClipboardList} title="Pages to show" desc="Pages the screen visits between live dashboard periods." disabled={!draft.rotate}>
+              <div className="set-seg" role="group" aria-label="Pages to rotate">
+                {['Analytics', 'Locations', 'Reservations'].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={draft.rotatePages?.includes(p)}
+                    className={draft.rotatePages?.includes(p) ? 'is-active' : ''}
+                    onClick={() => toggleRotatePage(p)}
+                    disabled={!draft.rotate}
+                  >{p}</button>
+                ))}
+              </div>
+            </Row>
+            <Row icon={Timer} title="Timing" desc="Time on the live dashboard, then on each page." disabled={!draft.rotate}>
+              <div className="set-timing">
+                <Select label="Live dashboard time" value={draft.rotateLiveSeconds} onChange={(v) => set('rotateLiveSeconds')(Number(v))} options={[60, 120, 180, 300, 600].map((n) => ({ id: n, label: `Live ${n / 60} min` }))} />
+                <Select label="Page time" value={draft.rotatePageSeconds} onChange={(v) => set('rotatePageSeconds')(Number(v))} options={[15, 30, 45, 60].map((n) => ({ id: n, label: `Pages ${n}s` }))} />
+              </div>
             </Row>
           </section>
 

@@ -1,7 +1,6 @@
 /* ═══════════════════════════════════════════════════════
    RESERVATIONS PAGE — built on the glass primitives
    ═══════════════════════════════════════════════════════ */
-.app-main[hidden] { display: none !important; }
 
 .res-page {
   flex: 1;

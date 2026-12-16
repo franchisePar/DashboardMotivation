@@ -88,13 +88,16 @@ function normalizeCountry(name) {
   return name ? name.toString().toUpperCase().trim() : null
 }
 
-export function LiveMap({ bookings = [], theme }) {
+export function LiveMap({ bookings = [], theme, lite = false, active = true }) {
   const globeRef = useRef(null)
   const containerRef = useRef(null)
   const [globeSize, setGlobeSize] = useState({ width: 900, height: 480 })
   const [currentTheme, setCurrentTheme] = useState(theme || 'dark')
   const [selectedBrand, setSelectedBrand] = useState(() => getSettings().defaultBrand || 'ALL')
   const cameraInitializedRef = useRef(false)
+  const [globeReady, setGlobeReady] = useState(false)
+  // read once: the WebGL renderer is created when the globe mounts
+  const [rendererConfig] = useState(() => (lite ? { antialias: false, powerPreference: 'low-power' } : {}))
 
   useEffect(() => {
     if (theme) {
@@ -159,7 +162,7 @@ export function LiveMap({ bookings = [], theme }) {
     if (!globe) return
 
     const scene = globe.scene()
-    if (!scene) return
+    if (!scene || lite) return
 
     const starCount = 750
     const positions = new Float32Array(starCount * 3)
@@ -222,7 +225,27 @@ export function LiveMap({ bookings = [], theme }) {
       material.dispose()
       starTexture.dispose()
     }
-  }, [currentTheme])
+  }, [currentTheme, lite])
+
+  // Lite: render at pixel ratio 1 and rotate slower; stop rendering
+  // entirely while the dashboard is hidden behind another page.
+  useEffect(() => {
+    const globe = globeRef.current
+    if (!globe) return
+    try {
+      globe.renderer().setPixelRatio(lite ? 1 : Math.min(2, window.devicePixelRatio || 1))
+      const controls = globe.controls()
+      controls.autoRotateSpeed = lite ? 0.22 : 0.38
+      controls.enableDamping = !lite
+    } catch { /* globe not ready yet */ }
+  }, [lite, globeReady])
+
+  useEffect(() => {
+    const globe = globeRef.current
+    if (!globe) return
+    if (active) globe.resumeAnimation?.()
+    else globe.pauseAnimation?.()
+  }, [active, globeReady])
 
   // Configure the camera ONLY when the globe is created.
   // IMPORTANT: do not depend on globeSize here. The sidebar can resize the map,
@@ -254,6 +277,7 @@ export function LiveMap({ bookings = [], theme }) {
     )
 
     cameraInitializedRef.current = true
+    setGlobeReady(true)
   }
 
   const countries = useMemo(() => {
@@ -346,12 +370,11 @@ export function LiveMap({ bookings = [], theme }) {
 
   const isDark = currentTheme === 'dark'
 
-  const globeImage = isDark
-    ? 'https://unpkg.com/three-globe/example/img/earth-night.jpg'
-    : 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg'
-
-  const bumpImage =
-    'https://unpkg.com/three-globe/example/img/earth-topology.png'
+  // Served from /public/globe (resized copies of the three-globe images):
+  // 1k without relief on lite devices, 2k with relief otherwise.
+  const res = lite ? '1k' : '2k'
+  const globeImage = `/globe/earth-${isDark ? 'night' : 'day'}-${res}.jpg`
+  const bumpImage = lite ? null : '/globe/earth-topology-2k.jpg'
 
   const atmosphereColor = isDark ? 'rgba(0, 22, 223, 0.96)' : 'rgba(141, 183, 232, 0.96)'
 
@@ -363,7 +386,7 @@ export function LiveMap({ bookings = [], theme }) {
         position: 'relative',
         width: '100%',
         height: '100%',
-        minHeight: 800,
+        minHeight: lite ? 560 : 800,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -381,6 +404,7 @@ export function LiveMap({ bookings = [], theme }) {
         onGlobeReady={handleGlobeReady}
         globeImageUrl={globeImage}
         bumpImageUrl={bumpImage}
+        rendererConfig={rendererConfig}
         bumpScale={isDark ? 0.22 : 0.08}
         showAtmosphere={true}
         atmosphereColor={atmosphereColor}
@@ -400,7 +424,7 @@ export function LiveMap({ bookings = [], theme }) {
         arcStroke={d => d.count > 0 ? 0.65 : 0.25}
         arcDashLength={0.45}
         arcDashGap={0.55}
-        arcDashAnimateTime={d => d.count > 0 ? 2200 : 5000}
+        arcDashAnimateTime={d => lite ? 0 : (d.count > 0 ? 2200 : 5000)}
         arcsTransitionDuration={700}
 
         // Country markers
@@ -418,11 +442,11 @@ export function LiveMap({ bookings = [], theme }) {
           if (d.isHub) return '#0f27a2'
           return BRAND_COLORS[d.brand] || '#64748B'
         }}
-        pointResolution={10}
+        pointResolution={lite ? 6 : 10}
         pointsMerge={false}
 
         // Pulsing reservation rings
-        ringsData={rings}
+        ringsData={lite ? [] : rings}
         ringLat={d => d.lat}
         ringLng={d => d.lng}
         ringColor={d => BRAND_COLORS[d.brand] || '#3B82F6'}
@@ -444,7 +468,7 @@ export function LiveMap({ bookings = [], theme }) {
             ? '#FFFFFF'
             : (BRAND_COLORS[d.brand] || '#CBD5E1')
         }
-        labelResolution={2}
+        labelResolution={lite ? 1 : 2}
         labelAltitude={0.045}
 
         // Tooltips

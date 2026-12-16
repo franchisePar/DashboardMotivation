@@ -74,6 +74,8 @@ html[data-theme="dark"] {
   overflow: hidden;
 }
 
+.app-main[hidden] { display: none !important; }
+
 .app-main {
   flex: 1;
   display: flex;
