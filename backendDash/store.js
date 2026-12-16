@@ -133,6 +133,19 @@ async function updateRow(title, headers, rowNumber, obj, prev = {}) {
   });
 }
 
+/** Overwrite several whole rows in one call: [{ row, obj }]. */
+async function updateRows(title, headers, list) {
+  if (!list.length) return;
+  const head = await headFor(title, headers);
+  await sheets().spreadsheets.values.batchUpdate({
+    spreadsheetId: SHEET_ID(),
+    requestBody: {
+      valueInputOption: "RAW",
+      data: list.map(({ row, obj }) => ({ range: `${quote(title)}!A${row}:${colLetter(head.length - 1)}${row}`, values: [toCells(head, obj)] })),
+    },
+  });
+}
+
 /** Write single cells: [{ title, row, col (0-based), value }] in one call. */
 async function writeCells(cells, valueInputOption = "USER_ENTERED") {
   if (!cells.length) return;
@@ -183,6 +196,6 @@ async function writeStatus(force = false) {
 }
 
 module.exports = {
-  __setApi, ensureTab, readTab, readTabIfExists, loadMeta, appendValues, appendRows, updateRow, writeCells, readRange, firstTabTitle,
+  __setApi, ensureTab, readTab, readTabIfExists, loadMeta, appendValues, updateRows, appendRows, updateRow, writeCells, readRange, firstTabTitle,
   writeStatus, explain, colLetter, quote,
 };

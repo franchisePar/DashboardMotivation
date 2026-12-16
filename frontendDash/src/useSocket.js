@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { io } from 'socket.io-client'
+import { deviceId, deviceInfo, USAGE_EVENT } from './usage'
+import { DISPLAY_EVENT } from './display'
 
 const SOCKET_URL = import.meta.env.VITE_BACKEND_URL || 'https://dashboardmotivation.onrender.com'
 // Same backend serves the REST endpoints (e.g. /api/reservations)
@@ -18,6 +20,15 @@ export function apiFetch(path, options) {
   return fetch(url.toString(), options)
 }
 //const SOCKET_URL = 'http://localhost:5173'
+// the page on screen, reported with usage (set by App)
+let currentPage = 'Live Dashboard'
+let liveSocket = null
+export function reportPage(page) {
+  currentPage = page
+  liveSocket?.emit('usage', { page })
+}
+export const RELOAD_EVENT = 'dashboard-remote-reload'
+
 export function useSocket() {
   const [connected, setConnected]     = useState(false)
   const [data, setData]               = useState(null)
@@ -43,7 +54,19 @@ export function useSocket() {
     })
     socketRef.current = socket
 
+    liveSocket = socket
+    const hello = () => {
+      const id = deviceId()
+      if (id) socket.emit('hello', { deviceId: id, page: currentPage, ...deviceInfo() })
+    }
+    const infoChanged = () => socket.emit('usage', { page: currentPage, info: deviceInfo() })
+    window.addEventListener(USAGE_EVENT, infoChanged)
+    window.addEventListener(DISPLAY_EVENT, infoChanged)
+    // an admin asked open screens to reload (Admin → Usage)
+    socket.on('reload_screens', (msg) => window.dispatchEvent(new CustomEvent(RELOAD_EVENT, { detail: msg })))
+
     socket.on('connect', () => {
+      hello()
       setConnected(true)
       console.log('Socket connected:', socket.id)
     })
@@ -101,6 +124,9 @@ export function useSocket() {
     })
 
     return () => {
+      window.removeEventListener(USAGE_EVENT, infoChanged)
+      window.removeEventListener(DISPLAY_EVENT, infoChanged)
+      if (liveSocket === socket) liveSocket = null
       socket.disconnect()
     }
   }, [clearNewBooking])

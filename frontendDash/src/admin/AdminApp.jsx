@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import {
   ShieldCheck, LogOut, LayoutDashboard, Users, KeyRound, AlertTriangle, Loader2, Mail, Lock,
-  ArrowLeft, RefreshCw, Check, ClipboardList, History,
+  ArrowLeft, RefreshCw, Check, ClipboardList, History, Activity,
 } from 'lucide-react'
 import { api, getToken, setToken, AUTH_EVENT } from './api'
 import { BrandLogo } from '../components/BrandLogo'
@@ -10,10 +10,12 @@ const AdminsTab = lazy(() => import('./AdminsTab'))
 const AccountTab = lazy(() => import('./AccountTab'))
 const DataTab = lazy(() => import('./DataTab'))
 const HistoryTab = lazy(() => import('./HistoryTab'))
+const UsageTab = lazy(() => import('./UsageTab'))
 
 export const TABS = [
   { id: 'data', label: 'Reservations', icon: ClipboardList, Comp: DataTab },
   { id: 'history', label: 'History', icon: History, Comp: HistoryTab },
+  { id: 'usage', label: 'Usage', icon: Activity, Comp: UsageTab },
   { id: 'admins', label: 'Admins', icon: Users, Comp: AdminsTab },
   { id: 'account', label: 'My account', icon: KeyRound, Comp: AccountTab },
 ]

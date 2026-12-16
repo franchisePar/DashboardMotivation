@@ -8,6 +8,7 @@ import {
 import { apiFetch } from '../useSocket'
 import { DEFAULTS, getSettings, saveSettings, resetSettings, useSettings } from '../settings'
 import { clearAutoLite, setScreenMode, useDisplay } from '../display'
+import { getScreenName, setScreenName } from '../usage'
 import { playTestSound } from './NotificationToast'
 import { BrandLogo } from './BrandLogo'
 import pkg from '../../package.json'
@@ -272,6 +273,17 @@ export function SettingsPage({ connected, lastUpdated, onRefresh, onNavigate }) 
               >
                 <Tv size={14} /> {display.screen ? 'Turn off' : 'Turn on'}
               </button>
+            </Row>
+            <Row icon={Tag} title="Name of this screen" desc="Optional, e.g. &quot;Office TV&quot; or &quot;Partner Malta&quot;. Helps admins recognise this device in usage statistics. Saved at once.">
+              <input
+                className="set-input"
+                defaultValue={getScreenName()}
+                placeholder="Not named"
+                maxLength={60}
+                aria-label="Name of this screen"
+                onBlur={(e) => { if (e.target.value.trim() !== getScreenName()) { setScreenName(e.target.value.trim()); flash('Screen name saved') } }}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+              />
             </Row>
             <Row icon={Link2} title="Link for a TV" desc="Open this address on any TV or computer to start it directly in screen mode. Add ?tv=0 instead to turn it off.">
               <div className="set-linkbox">

@@ -233,3 +233,34 @@ html[data-theme="dark"] .adm-diff ins { color: #4ade80; }
   .adm-drawer__panel { border-radius: 0; }
   .adm-seg { overflow-x: auto; max-width: 100%; }
 }
+
+/* ── Usage tab ── */
+.adm-usage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.adm-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.adm-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--chip-bg); border: 1px solid var(--chip-border); }
+.adm-kpi span { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.adm-kpi strong { font-size: 30px; font-weight: 750; letter-spacing: -0.02em; }
+.adm-kpi small { font-size: 12px; color: var(--ink-3); }
+.adm-live { width: 9px; height: 9px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 4px var(--live-glow); display: inline-block; }
+.adm-table-wrap--auto { max-height: 520px; min-height: 0; }
+.adm-table--static tbody tr { cursor: default; }
+.adm-table--static td { max-width: none; }
+.adm-table td svg { vertical-align: -2px; color: var(--ink-3); }
+.adm-dev { display: flex; gap: 10px; align-items: center; }
+.adm-dev__icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--chip-bg-hover); border: 1px solid var(--chip-border); flex-shrink: 0; }
+.adm-dev__icon svg { color: var(--ink-2) !important; }
+.adm-dev div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.adm-dev strong { font-size: 13px; }
+.adm-dev small { font-size: 11.5px; color: var(--ink-3); }
+.adm-bars { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.adm-bars li { display: grid; grid-template-columns: 120px minmax(0, 1fr) 80px; gap: 10px; align-items: center; font-size: 13px; }
+.adm-bars__label { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-bars__track { height: 10px; border-radius: 999px; background: var(--chip-bg); border: 1px solid var(--chip-border); overflow: hidden; }
+.adm-bars__track i { display: block; height: 100%; border-radius: 999px; background: var(--accent-blue); min-width: 2px; }
+.adm-bars__value { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-1); font-weight: 600; }
+@media (max-width: 860px) {
+  .adm-usage { grid-template-columns: minmax(0, 1fr); }
+  .adm-kpis { grid-template-columns: minmax(0, 1fr); }
+  .adm-bars li { grid-template-columns: 90px minmax(0, 1fr) 64px; }
+}
+.adm-table__act .adm-actions { flex-wrap: nowrap; justify-content: flex-end; }

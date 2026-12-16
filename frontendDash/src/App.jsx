@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
-import { useSocket } from './useSocket'
+import { RELOAD_EVENT, reportPage, useSocket } from './useSocket'
 import { Sidebar } from './components/Sidebar'
 import { Header } from './components/Header'
 import { StatCard } from './components/StatCard'
@@ -9,7 +9,7 @@ import { HourlyChart } from './components/HourlyChart'
 import { RecentBookings } from './components/RecentBookings'
 import { applyAppearance, getSettings, useSettings } from './settings'
 import { setScreenMode, startFpsProbe, useDisplay } from './display'
-import { useRotation, useScreenRuntime } from './screen'
+import { safeReload, useRotation, useScreenRuntime } from './screen'
 import { NotificationToast, useAudioUnlock } from './components/NotificationToast'
 import { SkeletonLoader } from './components/SkeletonLoader'
 import { brandLogo } from './format'
@@ -55,6 +55,15 @@ function App() {
   const { updateAvailable, dismissUpdate } = useScreenRuntime({
     screen: display.screen, connected, lastUpdated, requestRefresh,
   })
+  // usage: which page is on screen
+  useEffect(() => { reportPage(activePage) }, [activePage])
+  // Admin → Usage → "Reload": the server asks this dashboard to reload
+  useEffect(() => {
+    const onReload = () => safeReload('requested by an admin')
+    window.addEventListener(RELOAD_EVENT, onReload)
+    return () => window.removeEventListener(RELOAD_EVENT, onReload)
+  }, [])
+
   const goTo = useCallback((page) => setActivePage(page), [])
   useRotation({
     enabled: display.screen && settings.rotate,

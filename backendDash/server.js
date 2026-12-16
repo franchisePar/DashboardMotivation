@@ -39,6 +39,16 @@ app.use("/api/admin", adminRouter);
 // data edits refresh every open dashboard right away
 app.use("/api/admin/data", createDataRouter({ onChange: () => updateDashboard({ force: true }) }));
 
+// anonymous usage per device (Usage tab) + remote reload of screens
+const { attachUsage, createUsageRouter, flushUsage } = require("./usage");
+app.use("/api/admin/usage", createUsageRouter(io));
+attachUsage(io);
+// Render stops the service with SIGTERM: save the usage counted so far
+process.on("SIGTERM", () => {
+  flushUsage().finally(() => process.exit(0));
+  setTimeout(() => process.exit(0), 8000).unref();
+});
+
 // rows the admins hid are left out of everything the dashboard shows
 async function loadReservations() {
   return applyHidden(await fetchSheetData());
