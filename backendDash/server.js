@@ -9,13 +9,16 @@ require("dotenv").config();
 // ═══════════════════════════════════════════════════════════
 const { fetchSheetData, buildDashboardData, queryReservations, queryLocations } = require("./sheets");
 const { queryAnalytics } = require("./analytics");
+const { inZone, validZone, DEFAULT_VIEWER_TZ, SHEET_TZ } = require("./time");
 console.log("📄 sheets.js loaded successfully");
 
 // ── State ───────────────────────────────────────────────
-let cachedData = null;
+let cachedData = null; // dashboard in the default zone
+const zoneCache = new Map(); // time zone -> dashboard built from the current rows
 let cachedReservations = null; // raw rows from the last poll, reused by /api/reservations
 let lastRowCount = 0;
 let isFetching = false;
+let lastManualRefresh = 0;
 // status shown on the Settings page
 const status = { startedAt: new Date(), lastFetchAt: null, lastSuccessAt: null, lastError: null, lastDurationMs: null };
 
@@ -27,6 +30,20 @@ const io = new Server(server, {
 
 app.use(cors());
 app.use(express.json());
+
+// Every open dashboard sees "today" in its own time zone: sockets join a
+// room per zone and each zone in use gets its own computed dashboard.
+const zoneRoom = (tz) => `tz:${tz}`;
+function dashboardFor(tz, reservations = cachedReservations) {
+  if (!reservations) return null;
+  if (!zoneCache.has(tz)) zoneCache.set(tz, inZone(tz, () => buildDashboardData(reservations)));
+  return zoneCache.get(tz);
+}
+function zonesInUse() {
+  const zones = [];
+  for (const name of io.sockets.adapter.rooms.keys()) if (name.startsWith("tz:")) zones.push(name.slice(3));
+  return zones;
+}
 
 // ── Fetch & Broadcast ───────────────────────────────────
 async function updateDashboard() {
@@ -43,7 +60,9 @@ async function updateDashboard() {
     status.lastDurationMs = Date.now() - t0;
     status.lastSuccessAt = new Date();
     status.lastError = null;
-    const dashboard = buildDashboardData(reservations);
+    zoneCache.clear();
+    cachedReservations = reservations;
+    const dashboard = dashboardFor(DEFAULT_VIEWER_TZ, reservations);
 
     // DEBUG: Log exact emission
     console.log("\n🔴🔴🔴 EMITTING DASHBOARD_UPDATE 🔴🔴🔴");
@@ -65,8 +84,7 @@ async function updateDashboard() {
     lastRowCount = currentRowCount;
 
     cachedData = dashboard;
-    cachedReservations = reservations;
-    io.emit("dashboard_update", dashboard);
+    for (const tz of zonesInUse()) io.to(zoneRoom(tz)).emit("dashboard_update", dashboardFor(tz, reservations));
     console.log(`[${new Date().toLocaleTimeString()}] Updated — ${reservations.length} rows, ${dashboard.todayStats.totalBookings} today`);
   } catch (err) {
     console.error("Update failed:", err.message);
@@ -97,6 +115,8 @@ app.get("/api/health", (req, res) => {
     rows: rows.length,
     confirmed: rows.filter((r) => String(r.status).toUpperCase() === "CONFIRMED").length,
     detailColumns: [...detailColumns],
+    sheetTimeZone: SHEET_TZ,
+    viewerTimeZone: validZone(req.query.tz) || DEFAULT_VIEWER_TZ,
   });
 });
 
@@ -104,7 +124,7 @@ app.get("/api/dashboard", async (req, res) => {
   try {
     // FIXED: Use fresh fetch, not cache-hacked require
     const reservations = await fetchSheetData();
-    const dashboard = buildDashboardData(reservations);
+    const dashboard = inZone(req.query.tz, () => buildDashboardData(reservations));
 
     console.log("🌐 API /api/dashboard — brandStats:", JSON.stringify(dashboard.brandStats));
     res.json(dashboard);
@@ -120,7 +140,7 @@ app.get("/api/dashboard", async (req, res) => {
 app.get("/api/reservations", async (req, res) => {
   try {
     if (!cachedReservations) cachedReservations = await fetchSheetData();
-    res.json(queryReservations(cachedReservations, req.query));
+    res.json(inZone(req.query.tz, () => queryReservations(cachedReservations, req.query)));
   } catch (err) {
     console.error("API /api/reservations error:", err.message);
     res.status(500).json({ error: err.message });
@@ -131,7 +151,7 @@ app.get("/api/reservations", async (req, res) => {
 app.get("/api/locations", async (req, res) => {
   try {
     if (!cachedReservations) cachedReservations = await fetchSheetData();
-    res.json(queryLocations(cachedReservations, req.query));
+    res.json(inZone(req.query.tz, () => queryLocations(cachedReservations, req.query)));
   } catch (err) {
     console.error("API /api/locations error:", err.message);
     res.status(500).json({ error: err.message });
@@ -142,7 +162,7 @@ app.get("/api/locations", async (req, res) => {
 app.get("/api/analytics", async (req, res) => {
   try {
     if (!cachedReservations) cachedReservations = await fetchSheetData();
-    res.json(queryAnalytics(cachedReservations, req.query));
+    res.json(inZone(req.query.tz, () => queryAnalytics(cachedReservations, req.query)));
   } catch (err) {
     console.error("API /api/analytics error:", err.message);
     res.status(500).json({ error: err.message });
@@ -153,14 +173,28 @@ app.get("/api/analytics", async (req, res) => {
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);
 
-  // Send cached data to new client
-  if (cachedData) {
-    socket.emit("dashboard_update", cachedData);
+  const tz = validZone(socket.handshake.query?.tz) || DEFAULT_VIEWER_TZ;
+  socket.data.tz = tz;
+  socket.join(zoneRoom(tz));
+
+  // Send cached data to new client, in its time zone
+  if (cachedReservations) {
+    socket.emit("dashboard_update", dashboardFor(tz));
   } else {
     // Force immediate refresh for new clients
     console.log("No cache yet, refreshing for new client...");
     updateDashboard();
   }
+
+  // "Refresh now" button: read the sheet again (at most every 10 s)
+  socket.on("request_refresh", () => {
+    if (Date.now() - lastManualRefresh < 10000) {
+      if (cachedReservations) socket.emit("dashboard_update", dashboardFor(socket.data.tz));
+      return;
+    }
+    lastManualRefresh = Date.now();
+    updateDashboard();
+  });
 
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);

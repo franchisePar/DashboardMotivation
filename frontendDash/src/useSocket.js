@@ -4,6 +4,19 @@ import { io } from 'socket.io-client'
 const SOCKET_URL = import.meta.env.VITE_BACKEND_URL || 'https://dashboardmotivation.onrender.com'
 // Same backend serves the REST endpoints (e.g. /api/reservations)
 export const API_BASE = SOCKET_URL
+
+// The viewer's time zone: "today", "this month" and booking hours are
+// computed by the server in the zone of the device that opened the page.
+export const VIEWER_TZ = (() => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch { return '' }
+})()
+
+/** fetch() for the dashboard API, with the viewer's time zone attached. */
+export function apiFetch(path, options) {
+  const url = new URL(path, API_BASE.endsWith('/') ? API_BASE : `${API_BASE}/`)
+  if (VIEWER_TZ && !url.searchParams.has('tz')) url.searchParams.set('tz', VIEWER_TZ)
+  return fetch(url.toString(), options)
+}
 //const SOCKET_URL = 'http://localhost:5173'
 export function useSocket() {
   const [connected, setConnected]     = useState(false)
@@ -24,6 +37,7 @@ export function useSocket() {
   useEffect(() => {
     const socket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
+      query: { tz: VIEWER_TZ },
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
     })

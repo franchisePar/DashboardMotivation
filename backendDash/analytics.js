@@ -1,7 +1,8 @@
 // Analytics: every statistic is computed from the sheet rows — nothing is
 // estimated or invented. A period (from/to, inclusive YYYY-MM-DD on the
 // booking date) is compared with the period of equal length just before it.
-const { parseDate, isConfirmed, dayKey } = require("./sheets");
+const { parseDate, isConfirmed } = require("./sheets");
+const { dayKey, todayKey, addDaysKey, weekdayOfKey, daysBetweenKeys, partsOf, inZone } = require("./time");
 const { pickupOf, detail, PICKUP_DATE, DROPOFF_DATE } = require("./locations");
 
 const BRANDS = ["UNITED", "MOVIS", "DRIVO"];
@@ -58,21 +59,14 @@ function leadDays(r) {
   return days >= -1 && days < 730 ? Math.max(0, days) : null;
 }
 
-const addDays = (key, n) => {
-  const d = new Date(`${key}T12:00:00`);
-  d.setDate(d.getDate() + n);
-  return dayKey(d);
-};
-const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
+const addDays = addDaysKey;
+const daysBetween = daysBetweenKeys;
 
 function bucketKey(key, granularity) {
   if (granularity === "day") return key;
-  const d = new Date(`${key}T12:00:00`);
   if (granularity === "month") return key.slice(0, 7);
   // ISO-ish week starting Monday → key of that Monday
-  const dow = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - dow);
-  return dayKey(d);
+  return addDaysKey(key, -weekdayOfKey(key));
 }
 
 function pct(cur, prev) {
@@ -114,7 +108,7 @@ function summarize(rows) {
 
 function queryAnalytics(reservations, params = {}) {
   const brand = norm(params.brand);
-  const today = dayKey(new Date());
+  const today = todayKey();
 
   const inBrand = reservations.filter((r) => !brand || brand === "ALL" || r.brand === brand);
   const dated = inBrand.filter((r) => dayKey(r.receivedAtDate));
@@ -224,8 +218,8 @@ function queryAnalytics(reservations, params = {}) {
   // ── Heatmap: weekday × hour of booking ──
   const heat = Array.from({ length: 7 }, () => Array(24).fill(0));
   confirmedRows.forEach((r) => {
-    const d = r.receivedAtDate;
-    heat[(d.getDay() + 6) % 7][d.getHours()]++;
+    const p = partsOf(r.receivedAtDate);
+    heat[p.weekday][p.hour]++;
   });
 
   // rental length distribution

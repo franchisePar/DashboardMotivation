@@ -116,6 +116,24 @@ function App() {
     }
   }
   const totalThisMonth = data?.meta?.totalThisMonth ?? data?.meta?.totalReservations ?? 0
+
+  // "This month" compared with the same days of last month (1st → same date)
+  let monthTrend = 'up'
+  let monthTrendValue = null
+  const lastMonthToDate = data?.meta?.lastMonthToDate
+  if (typeof lastMonthToDate === 'number' && data?.meta?.today) {
+    const [y, m, d] = data.meta.today.split('-').map(Number)
+    const prev = new Date(y, m - 2, 1)
+    const lastDay = new Date(y, m - 1, 0).getDate()
+    const label = `${prev.toLocaleDateString('en-US', { month: 'short' })} 1–${Math.min(d, lastDay)}`
+    if (lastMonthToDate > 0) {
+      const pct = Math.round(((totalThisMonth - lastMonthToDate) / lastMonthToDate) * 100)
+      monthTrend = pct < 0 ? 'down' : 'up'
+      monthTrendValue = `${pct >= 0 ? '+' : ''}${pct}% vs ${label}`
+    } else {
+      monthTrendValue = `0 in ${label}`
+    }
+  }
   const countryStats = data?.todayCountryStats || data?.countryStats || []
   const hourlyData = data?.hourlyData || []
   const activeCountries = countryStats.length
@@ -201,8 +219,8 @@ function App() {
               value={totalThisMonth}
               icon={<CalendarCheck size={20} />}
               color="var(--stat-green)"
-              trend="up"
-              trendValue="+24% vs last month"
+              trend={monthTrend}
+              trendValue={monthTrendValue}
               sparklineColor="var(--stat-green)"
             />
             <StatCard

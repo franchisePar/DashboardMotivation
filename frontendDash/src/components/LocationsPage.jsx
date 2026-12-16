@@ -6,7 +6,7 @@ import {
   ArrowUpRight, Layers, Satellite, Plus, Minus, Maximize2, ExternalLink, ClipboardList,
   Globe2, RefreshCw, Info,
 } from 'lucide-react'
-import { API_BASE } from '../useSocket'
+import { apiFetch } from '../useSocket'
 import { BrandLogo } from './BrandLogo'
 import { displayCountry } from './CountryPicker'
 import { getSettings } from '../settings'
@@ -113,7 +113,7 @@ export function LocationsPage({ refreshKey, onViewReservations }) {
     setError(null)
     const params = new URLSearchParams({ period })
     if (brand !== 'ALL') params.set('brand', brand)
-    fetch(`${API_BASE}/api/locations?${params}`, { signal: controller.signal })
+    apiFetch(`/api/locations?${params}`, { signal: controller.signal })
       .then((r) => { if (!r.ok) throw new Error(`Server responded ${r.status}`); return r.json() })
       .then((json) => { setData(json); setLoading(false) })
       .catch((err) => {
@@ -141,7 +141,7 @@ export function LocationsPage({ refreshKey, onViewReservations }) {
     setRecent(null)
     const params = new URLSearchParams({ location: selected.key, limit: 5 })
     if (brand !== 'ALL') params.set('brand', brand)
-    fetch(`${API_BASE}/api/reservations?${params}`, { signal: controller.signal })
+    apiFetch(`/api/reservations?${params}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((json) => setRecent(json.items || []))
       .catch((err) => { if (err.name !== 'AbortError') setRecent([]) })

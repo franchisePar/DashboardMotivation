@@ -26,6 +26,8 @@ function getAuthClient() {
   );
 }
 
+const { dayKey, todayKey, addDaysKey, hourOf, sameDayLastMonth, zonedDate } = require("./time");
+
 function normalizeBrand(raw) {
   const brand = (raw || "").toUpperCase().trim();
   if (brand.includes("UNITED")) return "UNITED";
@@ -38,75 +40,61 @@ function isConfirmed(status) {
   return (status || "").toUpperCase().trim() === "CONFIRMED";
 }
 
+// Sheet timestamps have no zone: read them as SHEET_TIMEZONE (see time.js).
 function parseDate(raw) {
   if (!raw) return null;
+  if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
 
   const str = String(raw).trim();
 
-  if (str.match(/^\d{4}-\d{2}-\d{2}/)) {
-    const d = new Date(str.replace(" ", "T"));
+  // ISO with an explicit zone ("Z" or "+01:00"): already an instant
+  if (/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/i.test(str)) {
+    const d = new Date(str);
     if (!isNaN(d.getTime())) return d;
   }
 
-  let m = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})[ T](\d{1,2}):(\d{2}):(\d{2})$/);
+  // YYYY-MM-DD[ HH:MM[:SS]]
+  let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?$/);
   if (m) {
-    const [, day, month, year, hour, minute, second] = m;
-    const d = new Date(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T${hour.padStart(2, "0")}:${minute}:${second}`);
-    if (!isNaN(d.getTime())) return d;
+    const [, y, mo, d, h = 0, mi = 0, se = 0] = m;
+    return zonedDate(+y, +mo, +d, +h, +mi, +se);
   }
 
-  m = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})[ T](\d{1,2}):(\d{2})$/);
+  // DD/MM/YYYY[ HH:MM[:SS]] (also with - or .)
+  m = str.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (m) {
-    const [, day, month, year, hour, minute] = m;
-    const d = new Date(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T${hour.padStart(2, "0")}:${minute}:00`);
-    if (!isNaN(d.getTime())) return d;
+    const [, d, mo, y, h = 0, mi = 0, se = 0] = m;
+    return zonedDate(+y, +mo, +d, +h, +mi, +se);
   }
 
-  m = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
-  if (m) {
-    const [, day, month, year] = m;
-    const d = new Date(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T00:00:00`);
-    if (!isNaN(d.getTime())) return d;
-  }
-
+  // Google Sheets / Excel serial number
   if (/^\d+\.?\d*$/.test(str) && str.length < 20) {
-    const excelDate = parseFloat(str);
-    if (excelDate > 30000 && excelDate < 60000) {
-      const excelEpoch = new Date(1899, 11, 30);
-      const days = Math.floor(excelDate);
-      const fraction = excelDate - days;
-      const ms = days * 86400000 + fraction * 86400000;
-      const d = new Date(excelEpoch.getTime() + ms);
-      if (!isNaN(d.getTime())) return d;
+    const serial = parseFloat(str);
+    if (serial > 30000 && serial < 60000) {
+      const t = new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86400000));
+      return zonedDate(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds());
     }
   }
 
-  return null;
+  // anything else the JS parser understands (read as an instant)
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
 }
 
-// YYYY-MM-DD in the server's local time zone (same rule the dashboard uses for "today")
-function dayKey(date) {
-  if (!date || isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("sv-SE");
-}
-
+// "today", "yesterday", "this month": in the viewer's time zone (time.js)
 function isToday(date) {
   const key = dayKey(date);
-  return key !== null && key === dayKey(new Date());
+  return key !== null && key === todayKey();
 }
 
 function isYesterday(date) {
   const key = dayKey(date);
-  if (key === null) return false;
-  const y = new Date();
-  y.setDate(y.getDate() - 1);
-  return key === dayKey(y);
+  return key !== null && key === addDaysKey(todayKey(), -1);
 }
 
 function isThisMonth(date) {
-  if (!date || isNaN(date.getTime())) return false;
-  const now = new Date();
-  return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+  const key = dayKey(date);
+  return key !== null && key.slice(0, 7) === todayKey().slice(0, 7);
 }
 
 async function fetchSheetData() {
@@ -158,7 +146,6 @@ async function fetchSheetData() {
           brand: normalizeBrand(brand),
           country: row[COLUMN_MAP.COUNTRY] || "",
           receivedAtDate: receivedAt,
-          isToday: isToday(receivedAt),
           details,
         };
       });
@@ -171,21 +158,21 @@ async function fetchSheetData() {
 function buildDashboardData(reservations) {
   const BRANDS = ["UNITED", "MOVIS", "DRIVO"];
   const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth();
+  const today = todayKey();
+  const month = today.slice(0, 7);
+  // same period last month: from the 1st up to the same day of the month
+  const lastMonthSameDay = sameDayLastMonth(today);
+  const lastMonth = lastMonthSameDay.slice(0, 7);
 
   const confirmed = reservations.filter((r) => isConfirmed(r.status));
-  const todayBookings = reservations.filter((r) => r.isToday);
+  const keyOf = new Map(reservations.map((r) => [r, dayKey(r.receivedAtDate)]));
+  const todayBookings = reservations.filter((r) => keyOf.get(r) === today);
   const todayConfirmed = todayBookings.filter((r) => isConfirmed(r.status));
   const yesterdayConfirmed = confirmed.filter((r) => isYesterday(r.receivedAtDate));
 
-  const thisMonthConfirmed = confirmed.filter((r) => {
-    if (!r.receivedAtDate) return false;
-    return (
-      r.receivedAtDate.getFullYear() === currentYear &&
-      r.receivedAtDate.getMonth() === currentMonth
-    );
-  });
+  const thisMonthConfirmed = confirmed.filter((r) => keyOf.get(r)?.slice(0, 7) === month);
+  const lastMonthConfirmed = confirmed.filter((r) => keyOf.get(r)?.slice(0, 7) === lastMonth);
+  const lastMonthToDate = lastMonthConfirmed.filter((r) => keyOf.get(r) <= lastMonthSameDay);
 
   const brandStats = {};
   BRANDS.forEach((brand) => {
@@ -245,7 +232,7 @@ function buildDashboardData(reservations) {
   const hourlyMap = {};
   todayConfirmed.forEach((r) => {
     if (!r.receivedAtDate) return;
-    const hour = r.receivedAtDate.getHours();
+    const hour = hourOf(r.receivedAtDate);
     hourlyMap[hour] = (hourlyMap[hour] || 0) + 1;
   });
 
@@ -260,6 +247,10 @@ function buildDashboardData(reservations) {
       totalReservations: reservations.length,
       totalConfirmedReservations: confirmed.length,
       totalThisMonth: thisMonthConfirmed.length,
+      lastMonthToDate: lastMonthToDate.length,
+      totalLastMonth: lastMonthConfirmed.length,
+      today,
+      timeZone: require("./time").currentZone(),
     },
     todayStats: {
       totalBookings: todayConfirmed.length,
@@ -375,12 +366,10 @@ function queryLocations(reservations, params = {}) {
     period === "yesterday" ? isYesterday(d) :
     period === "month" ? isThisMonth(d) : true;
   const sameDay = (raw, test) => test(parseDate(raw));
+  const today = todayKey();
   const in7Days = (raw) => {
-    const d = parseDate(raw);
-    if (!d) return false;
-    const start = new Date(); start.setHours(0, 0, 0, 0);
-    const end = new Date(start); end.setDate(end.getDate() + 8);
-    return d >= start && d < end;
+    const key = dayKey(parseDate(raw));
+    return key !== null && key >= today && key <= addDaysKey(today, 7);
   };
 
   const map = new Map();

@@ -3,7 +3,7 @@ import {
   CalendarCheck, CalendarClock, CalendarDays, Database, XCircle,
   Search, X, ChevronRight, RefreshCw, Info, MapPin, Clock, Hash,
 } from 'lucide-react'
-import { API_BASE } from '../useSocket'
+import { apiFetch } from '../useSocket'
 import { countryFlagUrl } from '../format'
 import { BrandLogo } from './BrandLogo'
 import { CountryPicker, displayCountry } from './CountryPicker'
@@ -115,7 +115,7 @@ export function ReservationsPage({ refreshKey, location = null, onClearLocation 
     setLoading(true)
     setError(null)
 
-    fetch(`${API_BASE}/api/reservations?${buildQuery(0)}`, { signal: controller.signal })
+    apiFetch(`/api/reservations?${buildQuery(0)}`, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error(`Server responded ${r.status}`)
         return r.json()
@@ -137,7 +137,7 @@ export function ReservationsPage({ refreshKey, location = null, onClearLocation 
 
   const loadMore = () => {
     setLoadingMore(true)
-    fetch(`${API_BASE}/api/reservations?${buildQuery(items.length)}`)
+    apiFetch(`/api/reservations?${buildQuery(items.length)}`)
       .then((r) => r.json())
       .then((json) => {
         setItems((prev) => [...prev, ...(json.items || [])])

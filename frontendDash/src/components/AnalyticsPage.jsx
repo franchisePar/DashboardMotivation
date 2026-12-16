@@ -7,7 +7,7 @@ import {
   CalendarCheck, Wallet, Receipt, CalendarRange, XCircle, Hourglass, Download, ArrowUpRight,
   ArrowDownRight, Minus, TrendingUp, MapPin, Car, Ban, Clock, Lightbulb, RefreshCw, Info, Handshake,
 } from 'lucide-react'
-import { API_BASE } from '../useSocket'
+import { apiFetch } from '../useSocket'
 import { countryFlagUrl } from '../format'
 import { BrandLogo } from './BrandLogo'
 import { displayCountry } from './CountryPicker'
@@ -256,7 +256,7 @@ export function AnalyticsPage({ refreshKey }) {
     else if (from) params.set('from', from)
     if (brand !== 'ALL') params.set('brand', brand)
     if (granularity !== 'auto') params.set('granularity', granularity)
-    fetch(`${API_BASE}/api/analytics?${params}`, { signal: controller.signal })
+    apiFetch(`/api/analytics?${params}`, { signal: controller.signal })
       .then((r) => { if (!r.ok) throw new Error(`Server responded ${r.status}`); return r.json() })
       .then((json) => { setData(json); setLoading(false) })
       .catch((err) => { if (err.name !== 'AbortError') { setError(err.message); setLoading(false) } })

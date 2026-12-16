@@ -5,7 +5,7 @@ import {
   Server, Database, Wifi, WifiOff, Clock, Activity, Users, ShieldAlert, ArrowRight, MapPin,
   ClipboardList, BarChart3, Zap, Play, AlertTriangle, Columns3, Tv, Gauge, Repeat, Link2, Copy,
 } from 'lucide-react'
-import { API_BASE } from '../useSocket'
+import { apiFetch } from '../useSocket'
 import { DEFAULTS, getSettings, saveSettings, resetSettings, useSettings } from '../settings'
 import { clearAutoLite, setScreenMode, useDisplay } from '../display'
 import { playTestSound } from './NotificationToast'
@@ -109,7 +109,7 @@ async function exportAllReservations(onProgress) {
   let total = null
   let columns = []
   do {
-    const r = await fetch(`${API_BASE}/api/reservations?limit=500&offset=${offset}`)
+    const r = await apiFetch(`/api/reservations?limit=500&offset=${offset}`)
     if (!r.ok) throw new Error(`Server responded ${r.status}`)
     const json = await r.json()
     total = json.totalItems
@@ -173,7 +173,7 @@ export function SettingsPage({ connected, lastUpdated, onRefresh, onNavigate }) 
     let alive = true
     const load = () => {
       const t0 = performance.now()
-      fetch(`${API_BASE}/api/health`, { cache: 'no-store' })
+      apiFetch(`/api/health`, { cache: 'no-store' })
         .then((r) => { if (!r.ok) throw new Error(`Server responded ${r.status}`); return r.json() })
         .then((json) => { if (alive) { setHealth(json); setHealthError(null); setLatency(Math.round(performance.now() - t0)) } })
         .catch((err) => { if (alive) setHealthError(err.message || 'Server unreachable') })
@@ -184,7 +184,7 @@ export function SettingsPage({ connected, lastUpdated, onRefresh, onNavigate }) 
   }, [healthTick, lastUpdated])
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/locations`).then((r) => r.json()).then(setNetwork).catch(() => {})
+    apiFetch(`/api/locations`).then((r) => r.json()).then(setNetwork).catch(() => {})
   }, [lastUpdated])
 
   const doExport = async () => {
