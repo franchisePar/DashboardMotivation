@@ -4,7 +4,8 @@ const crypto = require("crypto");
 const store = require("./store");
 
 const TAB = "History";
-const HEADERS = ["id", "at", "by", "action", "reservation", "row", "field", "oldValue", "newValue", "note", "undoneAt", "undoneBy"];
+const HEADERS = ["id", "at", "by", "action", "reservation", "row", "field", "oldValue", "newValue", "note", "undoneAt", "undoneBy", "ref"];
+// ref: internal id of what changed (a revenue correction, a car, a price fill)
 
 async function addHistory(entries) {
   const list = (Array.isArray(entries) ? entries : [entries]).map((e) => ({

@@ -39,6 +39,15 @@ app.use("/api/admin", adminRouter);
 // data edits refresh every open dashboard right away
 app.use("/api/admin/data", createDataRouter({ onChange: () => updateDashboard({ force: true }) }));
 
+// Admin → Revenue (corrections, missing prices) and Fleet (+ the public Fleet page)
+const getReservations = async () => cachedReservations || (cachedReservations = await loadReservations());
+const { createRevenueRouter, activeAdjustments } = require("./revenue");
+app.use("/api/admin/revenue", createRevenueRouter({ getReservations, onChange: () => updateDashboard({ force: true }) }));
+const { createFleetRouters } = require("./fleet");
+const fleet = createFleetRouters({ io, getReservations });
+app.use("/api/admin/fleet", fleet.adminRouter);
+app.use("/api/fleet", fleet.publicRouter);
+
 // anonymous usage per device (Usage tab) + remote reload of screens
 const { attachUsage, createUsageRouter, flushUsage } = require("./usage");
 app.use("/api/admin/usage", createUsageRouter(io));
@@ -186,7 +195,8 @@ app.get("/api/locations", async (req, res) => {
 app.get("/api/analytics", async (req, res) => {
   try {
     if (!cachedReservations) cachedReservations = await loadReservations();
-    res.json(inZone(req.query.tz, () => queryAnalytics(cachedReservations, req.query)));
+    const adjustments = await activeAdjustments(); // Admin → Revenue corrections
+    res.json(inZone(req.query.tz, () => queryAnalytics(cachedReservations, req.query, adjustments)));
   } catch (err) {
     console.error("API /api/analytics error:", err.message);
     res.status(500).json({ error: err.message });

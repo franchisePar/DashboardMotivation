@@ -67,6 +67,11 @@ async function rowAt(rowNumber, expectReservation) {
   return { ...r, current: row };
 }
 
+// Other admin modules (revenue, fleet) undo their own History entries
+const undoHandlers = new Map(); // action -> async (entry, { by, force }) => void
+function registerUndo(actions, fn) { [].concat(actions).forEach((a) => undoHandlers.set(a, fn)); }
+const ROW_ACTIONS = ["edit", "hide", "unhide", "add"];
+
 function createDataRouter({ onChange = () => {} } = {}) {
   const router = express.Router();
   router.use(requireAdmin);
@@ -169,7 +174,7 @@ function createDataRouter({ onChange = () => {} } = {}) {
     const all = (await readHistory()).filter((e) => e.id && (!q || Object.values(e).some((v) => norm(v).includes(q))));
     res.json({
       total: all.length, offset, limit,
-      entries: all.slice(offset, offset + limit).map(({ _row, ...e }) => ({ ...e, undoable: ["edit", "hide", "unhide", "add"].includes(e.action) && !e.undoneAt })),
+      entries: all.slice(offset, offset + limit).map(({ _row, ...e }) => ({ ...e, undoable: (ROW_ACTIONS.includes(e.action) || undoHandlers.has(e.action)) && !e.undoneAt })),
     });
   }));
 
@@ -179,7 +184,9 @@ function createDataRouter({ onChange = () => {} } = {}) {
     if (entry.undoneAt) throw httpError(409, `Already undone by ${entry.undoneBy}.`);
     const rowNumber = Number(entry.row);
     const by = req.admin.email;
-    if (entry.action === "edit") {
+    if (undoHandlers.has(entry.action)) {
+      await undoHandlers.get(entry.action)(entry, { by, force: !!req.body?.force });
+    } else if (entry.action === "edit") {
       const { title, headers, current } = await rowAt(rowNumber);
       const col = headers.indexOf(entry.field);
       if (col < 0) throw httpError(409, `The column "${entry.field}" is not in the sheet any more.`);
@@ -207,4 +214,4 @@ function createDataRouter({ onChange = () => {} } = {}) {
   return router;
 }
 
-module.exports = { createDataRouter, applyHidden, loadHidden };
+module.exports = { createDataRouter, applyHidden, loadHidden, loadRaw, registerUndo, invalidateRaw: () => { raw.at = 0; } };

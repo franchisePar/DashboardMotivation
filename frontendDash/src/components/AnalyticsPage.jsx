@@ -271,7 +271,7 @@ export function AnalyticsPage({ refreshKey }) {
 
   const kpis = d ? [
     { icon: CalendarCheck, tone: 'blue', label: 'Total reservations', value: fmtInt(d.kpis.reservations.value), delta: <Delta value={d.kpis.reservations.change} /> },
-    { icon: Wallet, tone: 'green', label: 'Total revenue', value: fmtMoney(d.kpis.revenue.value, cur), delta: <Delta value={d.kpis.revenue.change} />, hint: d.kpis.revenue.priced < d.kpis.reservations.value ? `${fmtInt(d.kpis.revenue.priced)} of ${fmtInt(d.kpis.reservations.value)} bookings have a price` : null },
+    { icon: Wallet, tone: 'green', label: 'Total revenue', value: fmtMoney(d.kpis.revenue.value, cur), delta: <Delta value={d.kpis.revenue.change} />, hint: d.kpis.revenue.corrected ? `incl. ${d.kpis.revenue.corrected > 0 ? '+' : ''}${fmtMoney(d.kpis.revenue.corrected, cur)} entered by the admins` : d.kpis.revenue.priced < d.kpis.reservations.value ? `${fmtInt(d.kpis.revenue.priced)} of ${fmtInt(d.kpis.reservations.value)} bookings have a price` : null },
     { icon: Receipt, tone: 'purple', label: 'Avg booking value', value: fmtMoney(d.kpis.avgBookingValue.value, cur), delta: <Delta value={d.kpis.avgBookingValue.change} /> },
     { icon: CalendarRange, tone: 'amber', label: 'Avg rental days', value: d.kpis.avgRentalDays.value ?? '—', unit: d.kpis.avgRentalDays.value != null ? 'days' : '', delta: <Delta value={d.kpis.avgRentalDays.change} /> },
     { icon: Hourglass, tone: 'cyan', label: 'Booked in advance', value: d.kpis.avgLeadDays.value ?? '—', unit: d.kpis.avgLeadDays.value != null ? 'days' : '', delta: <Delta value={d.kpis.avgLeadDays.change} /> },

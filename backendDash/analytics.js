@@ -41,6 +41,73 @@ function parsePrice(raw) {
   return { amount, currency: currency || "EUR" };
 }
 
+const PRICE_RE = /total.*price|price|amount|total/i;
+const priceOf = (r) => parsePrice(detail(r, PRICE_RE));
+
+// The currency most bookings are priced in, over the whole sheet (stable
+// from one period to the next, also for old months without prices)
+const currencyCache = new WeakMap();
+function mainCurrencyOf(reservations) {
+  if (currencyCache.has(reservations)) return currencyCache.get(reservations);
+  const n = {};
+  reservations.forEach((r) => { const p = isConfirmed(r.status) && priceOf(r); if (p) n[p.currency] = (n[p.currency] || 0) + 1; });
+  const cur = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || "EUR";
+  currencyCache.set(reservations, cur);
+  return cur;
+}
+
+// Revenue per month and brand from the booking prices: { "YYYY-MM|BRAND": amount }
+function revenueByMonthBrand(reservations, currency) {
+  const m = new Map();
+  reservations.forEach((r) => {
+    if (!isConfirmed(r.status)) return;
+    const k = dayKey(r.receivedAtDate);
+    const p = k && priceOf(r);
+    if (!p || p.currency !== currency) return;
+    const key = `${k.slice(0, 7)}|${r.brand}`;
+    m.set(key, (m.get(key) || 0) + p.amount);
+  });
+  return m;
+}
+
+const daysInMonth = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+
+/**
+ * Revenue corrections made in Admin → Revenue, per month and brand:
+ *   "set" — the real revenue of that month (replaces the booking prices' total)
+ *   "add" — extra revenue on top of the booking prices
+ * Returns { months: Map("YYYY-MM|BRAND" -> { calc, set, add, delta }), perDay(key, brand) }
+ * The difference is spread evenly over the days of the month, so any period
+ * (a week, 30 days, a year) gets its share.
+ */
+function revenueCorrections(reservations, adjustments = [], currency) {
+  const calc = revenueByMonthBrand(reservations, currency);
+  const months = new Map();
+  [...adjustments]
+    .filter((a) => !a.removedAt && a.currency === currency && /^\d{4}-\d{2}$/.test(a.month) && BRANDS.includes(a.brand) && isFinite(parseFloat(a.amount)))
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .forEach((a) => {
+      const key = `${a.month}|${a.brand}`;
+      const e = months.get(key) || { calc: calc.get(key) || 0, set: null, add: 0, entries: 0 };
+      if (a.mode === "set") e.set = parseFloat(a.amount); // the latest one counts
+      else e.add += parseFloat(a.amount);
+      e.entries++;
+      months.set(key, e);
+    });
+  months.forEach((e) => { e.delta = e.set != null ? e.set - e.calc : e.add; });
+  // the current month is spread over the days so far, so its whole
+  // correction counts today already
+  const today = todayKey();
+  const perDay = (key, brand) => {
+    const month = key.slice(0, 7);
+    const e = months.get(`${month}|${brand}`);
+    if (!e) return 0;
+    if (month === today.slice(0, 7)) return key > today ? 0 : e.delta / Number(today.slice(8, 10));
+    return e.delta / daysInMonth(month);
+  };
+  return { months, perDay, calc };
+}
+
 function rentalDays(r) {
   const raw = detail(r, /rental.*day|days|duration/i);
   const n = raw != null ? parseFloat(String(raw).replace(",", ".")) : NaN;
@@ -106,7 +173,7 @@ function summarize(rows) {
   };
 }
 
-function queryAnalytics(reservations, params = {}) {
+function queryAnalytics(reservations, params = {}, adjustments = []) {
   const brand = norm(params.brand);
   const today = todayKey();
 
@@ -128,10 +195,24 @@ function queryAnalytics(reservations, params = {}) {
 
   const cur = summarize(rows);
   const prev = summarize(prevRows);
-  const currencies = Object.entries(cur.revenueByCurrency).sort((a, b) => b[1].count - a[1].count);
-  const mainCurrency = currencies[0]?.[0] || "EUR";
-  const revenue = cur.revenueByCurrency[mainCurrency]?.amount || 0;
-  const prevRevenue = prev.revenueByCurrency[mainCurrency]?.amount || 0;
+  const mainCurrency = mainCurrencyOf(reservations);
+  const currencies = Object.entries(cur.revenueByCurrency).sort((a, b) => (b[0] === mainCurrency) - (a[0] === mainCurrency) || b[1].count - a[1].count);
+
+  // corrections from Admin → Revenue for the brands shown
+  const corr = revenueCorrections(reservations, adjustments, mainCurrency);
+  const brandsIn = !brand || brand === "ALL" ? BRANDS : [brand];
+  const corrBetween = (a, b, only = brandsIn) => {
+    if (!corr.months.size) return 0;
+    let sum = 0;
+    for (let k = a; k <= b; k = addDays(k, 1)) only.forEach((x) => { sum += corr.perDay(k, x); });
+    return sum;
+  };
+  const correction = corrBetween(from, to);
+  const prevCorrection = corrBetween(prevFrom, prevTo);
+  const revenue = (cur.revenueByCurrency[mainCurrency]?.amount || 0) + correction;
+  const prevRevenue = (prev.revenueByCurrency[mainCurrency]?.amount || 0) + prevCorrection;
+  const bookingRevenue = cur.revenueByCurrency[mainCurrency]?.amount || 0;
+  const prevBookingRevenue = prev.revenueByCurrency[mainCurrency]?.amount || 0;
   const pricedCount = cur.revenueByCurrency[mainCurrency]?.count || 0;
 
   // ── Trend ──
@@ -154,6 +235,12 @@ function queryAnalytics(reservations, params = {}) {
     const p = parsePrice(detail(r, /total.*price|price|amount|total/i));
     if (p && p.currency === mainCurrency) b.revenue += p.amount;
   });
+  if (corr.months.size) {
+    for (let k = from; k <= to; k = addDays(k, 1)) {
+      const b = buckets.get(bucketKey(k, granularity));
+      if (b) brandsIn.forEach((x) => { b.revenue += corr.perDay(k, x); });
+    }
+  }
   const trend = [...buckets.values()].map((b) => ({ ...b, revenue: Math.round(b.revenue) }));
 
   // ── Breakdowns (confirmed bookings) ──
@@ -179,13 +266,14 @@ function queryAnalytics(reservations, params = {}) {
       const p = parsePrice(detail(r, /total.*price|price|amount|total/i));
       return p && p.currency === mainCurrency ? s + p.amount : s;
     }, 0);
-    const revenueNow = rev(list);
+    const revenueNow = rev(list) + corrBetween(from, to, [b]);
+    const revenuePrev = rev(prevList) + corrBetween(prevFrom, prevTo, [b]);
     return {
       brand: b,
       count: list.length,
       change: pct(list.length, prevList.length),
       revenue: Math.round(revenueNow),
-      revenueChange: pct(revenueNow, rev(prevList)),
+      revenueChange: pct(revenueNow, revenuePrev),
       spark: trend.map((t) => t[b]),
     };
   });
@@ -233,11 +321,12 @@ function queryAnalytics(reservations, params = {}) {
   return {
     range: { from, to, days: span, prevFrom, prevTo, granularity, firstDataDay: firstKey },
     currency: mainCurrency,
-    otherCurrencies: currencies.slice(1).map(([c, v]) => ({ currency: c, amount: Math.round(v.amount), count: v.count })),
+    otherCurrencies: currencies.filter(([c]) => c !== mainCurrency).map(([c, v]) => ({ currency: c, amount: Math.round(v.amount), count: v.count })),
     kpis: {
       reservations: { value: cur.confirmed, change: pct(cur.confirmed, prev.confirmed), prev: prev.confirmed },
-      revenue: { value: Math.round(revenue), change: pct(revenue, prevRevenue), prev: Math.round(prevRevenue), priced: pricedCount },
-      avgBookingValue: { value: pricedCount ? Math.round(revenue / pricedCount) : null, change: pct(pricedCount ? revenue / pricedCount : 0, prev.revenueByCurrency[mainCurrency]?.count ? prevRevenue / prev.revenueByCurrency[mainCurrency].count : 0) },
+      revenue: { value: Math.round(revenue), change: pct(revenue, prevRevenue), prev: Math.round(prevRevenue), priced: pricedCount, fromBookings: Math.round(bookingRevenue), corrected: Math.round(correction) },
+      // the average stays on the bookings that have a price
+      avgBookingValue: { value: pricedCount ? Math.round(bookingRevenue / pricedCount) : null, change: pct(pricedCount ? bookingRevenue / pricedCount : 0, prev.revenueByCurrency[mainCurrency]?.count ? prevBookingRevenue / prev.revenueByCurrency[mainCurrency].count : 0) },
       avgRentalDays: { value: cur.avgRentalDays, change: cur.avgRentalDays && prev.avgRentalDays ? pct(cur.avgRentalDays, prev.avgRentalDays) : null, sample: cur.rentalDaysSample },
       cancellationRate: { value: cur.cancellationRate, change: Math.round((cur.cancellationRate - prev.cancellationRate) * 10) / 10, cancelled: cur.cancelled, total: cur.total },
       avgLeadDays: { value: cur.avgLeadDays, change: cur.avgLeadDays && prev.avgLeadDays ? pct(cur.avgLeadDays, prev.avgLeadDays) : null, sample: cur.leadSample },
@@ -254,4 +343,4 @@ function queryAnalytics(reservations, params = {}) {
   };
 }
 
-module.exports = { queryAnalytics, parsePrice };
+module.exports = { queryAnalytics, parsePrice, priceOf, rentalDays, mainCurrencyOf, revenueCorrections, PRICE_RE, BRANDS };

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import {
   ShieldCheck, LogOut, LayoutDashboard, Users, KeyRound, AlertTriangle, Loader2, Mail, Lock,
-  ArrowLeft, RefreshCw, Check, ClipboardList, History, Activity,
+  ArrowLeft, RefreshCw, Check, ClipboardList, History, Activity, Wallet, Car,
 } from 'lucide-react'
 import { api, getToken, setToken, AUTH_EVENT } from './api'
 import { BrandLogo } from '../components/BrandLogo'
@@ -11,9 +11,13 @@ const AccountTab = lazy(() => import('./AccountTab'))
 const DataTab = lazy(() => import('./DataTab'))
 const HistoryTab = lazy(() => import('./HistoryTab'))
 const UsageTab = lazy(() => import('./UsageTab'))
+const RevenueTab = lazy(() => import('./RevenueTab'))
+const FleetTab = lazy(() => import('./FleetTab'))
 
 export const TABS = [
   { id: 'data', label: 'Reservations', icon: ClipboardList, Comp: DataTab },
+  { id: 'revenue', label: 'Revenue', icon: Wallet, Comp: RevenueTab },
+  { id: 'fleet', label: 'Fleet', icon: Car, Comp: FleetTab },
   { id: 'history', label: 'History', icon: History, Comp: HistoryTab },
   { id: 'usage', label: 'Usage', icon: Activity, Comp: UsageTab },
   { id: 'admins', label: 'Admins', icon: Users, Comp: AdminsTab },
@@ -88,7 +92,7 @@ function Login({ onDone, onForgot }) {
     onDone(r.user)
   })
   return (
-    <AuthCard title="Sign in" sub="Manage reservations, admins and usage of the dashboard.">
+    <AuthCard title="Sign in" sub="Manage reservations, revenue, fleet, admins and usage of the dashboard.">
       <form onSubmit={f.onSubmit} className="adm-form">
         <Field label="E-mail" name="email" type="email" autoComplete="username" required autoFocus />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
@@ -139,7 +143,7 @@ function Setup({ status, onDone }) {
       <AuthCard title="Create the first admin" sub="One more step on the server first.">
         <Notice tone="bad">
           Setup is locked so that nobody else with the dashboard link can claim the admin side.
-          On Render, open the backend service → <b>Environment</b> and add <code>ADMIN_SETUP_CODE</code> with a secret code of your choice
+          On the server that runs the backend (Render), open <b>Environment</b> and add <code>ADMIN_SETUP_CODE</code> with a secret code of your choice
           (or <code>BREVO_API_KEY</code>, <code>MAIL_FROM</code> and <code>ADMIN_EMAILS</code> to confirm by e-mail). Then reload this page.
         </Notice>
       </AuthCard>

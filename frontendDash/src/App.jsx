@@ -24,6 +24,11 @@ const ReservationsPage = named(() => import('./components/ReservationsPage'), 'R
 const LocationsPage = named(() => import('./components/LocationsPage'), 'LocationsPage')
 const AnalyticsPage = named(() => import('./components/AnalyticsPage'), 'AnalyticsPage')
 const SettingsPage = named(() => import('./components/SettingsPage'), 'SettingsPage')
+const FleetPage = named(() => import('./components/FleetPage'), 'FleetPage')
+
+// pages that can be opened with ?page=… (e.g. the link from Admin → Fleet)
+const PAGES = ['Live Dashboard', 'Reservations', 'Locations', 'Fleet', 'Analytics', 'Settings']
+const linkedPage = (() => { const p = new URLSearchParams(window.location.search).get('page'); return PAGES.find((x) => x.toLowerCase() === String(p || '').toLowerCase()) })()
 
 const PageLoading = () => <div className="page-loading">Loading…</div>
 
@@ -42,7 +47,7 @@ function App() {
   const display = useDisplay(settings.performance)
   const lite = display.perf === 'lite'
   // screens start on (and come back to) the live dashboard
-  const [activePage, setActivePage] = useState(() => (display.screen ? 'Live Dashboard' : getSettings().startPage || 'Live Dashboard'))
+  const [activePage, setActivePage] = useState(() => (display.screen ? 'Live Dashboard' : linkedPage || getSettings().startPage || 'Live Dashboard'))
 
   // the darkest theme follows screen mode on and off
   useEffect(() => {
@@ -77,6 +82,7 @@ function App() {
   const showLocations = activePage === 'Locations'
   const showAnalytics = activePage === 'Analytics'
   const showSettings = activePage === 'Settings'
+  const showFleet = activePage === 'Fleet'
   // pages re-fetch when new sheet data arrives, unless turned off in Settings
   const refreshKey = settings.liveRefresh ? lastUpdated?.getTime() : 0
   // pick-up location handed from the Locations page to the Reservations page
@@ -193,6 +199,7 @@ function App() {
           />
         )}
         {showAnalytics && <AnalyticsPage refreshKey={refreshKey} />}
+        {showFleet && <FleetPage refreshKey={refreshKey} />}
         {showSettings && (
           <SettingsPage
             connected={connected}
@@ -212,7 +219,7 @@ function App() {
         )}
         </Suspense>
         {/* Dashboard stays mounted (hidden) so the globe keeps its state */}
-        <main className="app-main" hidden={showReservations || showLocations || showAnalytics || showSettings}>
+        <main className="app-main" hidden={showReservations || showLocations || showAnalytics || showSettings || showFleet}>
           <section className="kpi-row">
             <StatCard
               label="Reservations Today"

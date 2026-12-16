@@ -28,6 +28,7 @@ export function reportPage(page) {
   liveSocket?.emit('usage', { page })
 }
 export const RELOAD_EVENT = 'dashboard-remote-reload'
+export const FLEET_EVENT = 'fleet-changed' // an admin changed the fleet
 
 export function useSocket() {
   const [connected, setConnected]     = useState(false)
@@ -63,6 +64,7 @@ export function useSocket() {
     window.addEventListener(USAGE_EVENT, infoChanged)
     window.addEventListener(DISPLAY_EVENT, infoChanged)
     // an admin asked open screens to reload (Admin → Usage)
+    socket.on('fleet_changed', () => window.dispatchEvent(new CustomEvent(FLEET_EVENT)))
     socket.on('reload_screens', (msg) => window.dispatchEvent(new CustomEvent(RELOAD_EVENT, { detail: msg })))
 
     socket.on('connect', () => {

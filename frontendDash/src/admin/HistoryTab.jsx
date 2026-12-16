@@ -7,7 +7,9 @@ const PAGE = 100
 const LABELS = {
   edit: 'Edited', add: 'Added row', hide: 'Hid row', unhide: 'Showed row', 'undo edit': 'Undid an edit',
   'admin created': 'Admin created', 'admin invited': 'Invited admin', 'invitation accepted': 'Accepted invitation',
-  'admin removed': 'Removed admin', 'password reset': 'Reset password', 'password reset link created': 'Created reset link',
+  'admin removed': 'Removed admin',
+  'revenue set': 'Set real revenue', 'revenue add': 'Added extra revenue', 'revenue removed': 'Removed revenue correction', 'prices filled': 'Filled missing prices',
+  'car added': 'Added car', 'car edited': 'Edited car', 'car removed': 'Removed car', 'car restored': 'Restored car', 'cars imported': 'Imported cars', 'password reset': 'Reset password', 'password reset link created': 'Created reset link',
 }
 const when = (iso) => {
   const d = new Date(iso)
@@ -69,8 +71,8 @@ export default function HistoryTab() {
                 </div>
                 {(e.oldValue || e.newValue) && (
                   <div className="adm-diff">
-                    {e.action !== 'add' && <del>{e.oldValue || '(empty)'}</del>}
-                    {e.action !== 'add' && <ArrowRight size={13} />}
+                    {!['add', 'revenue set', 'revenue add', 'prices filled', 'car added', 'cars imported'].includes(e.action) && <del>{e.oldValue || '(empty)'}</del>}
+                    {!['add', 'revenue set', 'revenue add', 'prices filled', 'car added', 'cars imported'].includes(e.action) && <ArrowRight size={13} />}
                     <ins>{e.newValue || '(empty)'}</ins>
                   </div>
                 )}
