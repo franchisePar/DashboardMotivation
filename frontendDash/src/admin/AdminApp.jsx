@@ -1,15 +1,19 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import {
   ShieldCheck, LogOut, LayoutDashboard, Users, KeyRound, AlertTriangle, Loader2, Mail, Lock,
-  ArrowLeft, RefreshCw, Check,
+  ArrowLeft, RefreshCw, Check, ClipboardList, History,
 } from 'lucide-react'
 import { api, getToken, setToken, AUTH_EVENT } from './api'
 import { BrandLogo } from '../components/BrandLogo'
 
 const AdminsTab = lazy(() => import('./AdminsTab'))
 const AccountTab = lazy(() => import('./AccountTab'))
+const DataTab = lazy(() => import('./DataTab'))
+const HistoryTab = lazy(() => import('./HistoryTab'))
 
 export const TABS = [
+  { id: 'data', label: 'Reservations', icon: ClipboardList, Comp: DataTab },
+  { id: 'history', label: 'History', icon: History, Comp: HistoryTab },
   { id: 'admins', label: 'Admins', icon: Users, Comp: AdminsTab },
   { id: 'account', label: 'My account', icon: KeyRound, Comp: AccountTab },
 ]
@@ -30,7 +34,7 @@ export function Field({ label, hint, ...props }) {
 }
 
 export function Notice({ tone = 'info', children }) {
-  const Icon = tone === 'bad' ? AlertTriangle : tone === 'good' ? Check : Mail
+  const Icon = tone === 'bad' || tone === 'warn' ? AlertTriangle : tone === 'good' ? Check : Mail
   return <div className={`adm-notice is-${tone}`} role={tone === 'bad' ? 'alert' : 'status'}><Icon size={16} /><div>{children}</div></div>
 }
 

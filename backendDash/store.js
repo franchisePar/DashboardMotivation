@@ -83,6 +83,20 @@ async function readTab(title, headers) {
   });
 }
 
+/** Like readTab, but returns [] (and never creates anything) when the tab does not exist. */
+async function readTabIfExists(title) {
+  const m = await loadMeta();
+  if (!m.titles.has(title)) return [];
+  const res = await sheets().spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: `${quote(title)}!A:Z` });
+  const [head = [], ...rows] = res.data.values || [];
+  const h = head.map((x) => String(x).trim());
+  return rows.map((row, i) => {
+    const o = { _row: i + 2 };
+    h.forEach((k, c) => { o[k] = row[c] ?? ""; });
+    return o;
+  });
+}
+
 const toCells = (head, obj) => head.map((h) => (obj[h] === undefined || obj[h] === null ? "" : String(obj[h])));
 
 async function appendRows(title, headers, objs) {
@@ -94,6 +108,17 @@ async function appendRows(title, headers, objs) {
     valueInputOption: "RAW",
     insertDataOption: "INSERT_ROWS",
     requestBody: { values: objs.map((o) => toCells(head, o)) },
+  });
+}
+
+/** Append plain rows of values (no header handling: used for the n8n tab). */
+async function appendValues(title, rows) {
+  await sheets().spreadsheets.values.append({
+    spreadsheetId: SHEET_ID(),
+    range: `${quote(title)}!A1`,
+    valueInputOption: "RAW",
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values: rows },
   });
 }
 
@@ -158,6 +183,6 @@ async function writeStatus(force = false) {
 }
 
 module.exports = {
-  __setApi, ensureTab, readTab, appendRows, updateRow, writeCells, readRange, firstTabTitle,
+  __setApi, ensureTab, readTab, readTabIfExists, loadMeta, appendValues, appendRows, updateRow, writeCells, readRange, firstTabTitle,
   writeStatus, explain, colLetter, quote,
 };

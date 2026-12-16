@@ -16,7 +16,7 @@ console.log("📄 sheets.js loaded successfully");
 let cachedData = null; // dashboard in the default zone
 const zoneCache = new Map(); // time zone -> dashboard built from the current rows
 let cachedReservations = null; // raw rows from the last poll, reused by /api/reservations
-let lastRowCount = 0;
+let lastMaxRow = 0; // highest sheet row seen (new bookings appear below it)
 let isFetching = false;
 let lastManualRefresh = 0;
 // status shown on the Settings page
@@ -34,7 +34,15 @@ app.use(express.json({ limit: "200kb" }));
 
 // Admin side (/admin page): accounts, sign-in, data management
 const { router: adminRouter } = require("./auth");
+const { createDataRouter, applyHidden } = require("./data");
 app.use("/api/admin", adminRouter);
+// data edits refresh every open dashboard right away
+app.use("/api/admin/data", createDataRouter({ onChange: () => updateDashboard({ force: true }) }));
+
+// rows the admins hid are left out of everything the dashboard shows
+async function loadReservations() {
+  return applyHidden(await fetchSheetData());
+}
 
 // Every open dashboard sees "today" in its own time zone: sockets join a
 // room per zone and each zone in use gets its own computed dashboard.
@@ -51,8 +59,9 @@ function zonesInUse() {
 }
 
 // ── Fetch & Broadcast ───────────────────────────────────
-async function updateDashboard() {
-  if (isFetching) return;
+let refreshQueued = false;
+async function updateDashboard({ force = false } = {}) {
+  if (isFetching) { if (force) refreshQueued = true; return; }
   isFetching = true;
 
   try {
@@ -61,7 +70,7 @@ async function updateDashboard() {
     // FIXED: Use the normally-required module — no cache clearing
     const t0 = Date.now();
     status.lastFetchAt = new Date();
-    const reservations = await fetchSheetData();
+    const reservations = await loadReservations();
     status.lastDurationMs = Date.now() - t0;
     status.lastSuccessAt = new Date();
     status.lastError = null;
@@ -77,16 +86,15 @@ async function updateDashboard() {
     console.log("meta:", JSON.stringify(dashboard.meta));
     console.log("🔴🔴🔴 END EMIT 🔴🔴🔴\n");
 
-    // Detect new bookings
-    const currentRowCount = reservations.length;
-    if (lastRowCount > 0 && currentRowCount > lastRowCount) {
-      const newCount = currentRowCount - lastRowCount;
-      const newBookings = reservations.slice(-newCount);
-      newBookings.forEach((booking) => {
-        io.emit("new_booking", { booking, timestamp: new Date().toISOString() });
-      });
+    // Detect new bookings: rows further down the sheet than any seen before
+    // (unhiding an older row or an edit never counts as a new booking)
+    const maxRow = reservations.reduce((m, r) => Math.max(m, r.sheetRow || 0), 0);
+    if (lastMaxRow > 0 && maxRow > lastMaxRow) {
+      reservations
+        .filter((r) => r.sheetRow > lastMaxRow)
+        .forEach((booking) => io.emit("new_booking", { booking, timestamp: new Date().toISOString() }));
     }
-    lastRowCount = currentRowCount;
+    lastMaxRow = Math.max(lastMaxRow, maxRow);
 
     cachedData = dashboard;
     for (const tz of zonesInUse()) io.to(zoneRoom(tz)).emit("dashboard_update", dashboardFor(tz, reservations));
@@ -98,6 +106,7 @@ async function updateDashboard() {
     io.emit("error", { message: err.message });
   } finally {
     isFetching = false;
+    if (refreshQueued) { refreshQueued = false; setTimeout(() => updateDashboard(), 0); }
   }
 }
 
@@ -128,7 +137,7 @@ app.get("/api/health", (req, res) => {
 app.get("/api/dashboard", async (req, res) => {
   try {
     // FIXED: Use fresh fetch, not cache-hacked require
-    const reservations = await fetchSheetData();
+    const reservations = await loadReservations();
     const dashboard = inZone(req.query.tz, () => buildDashboardData(reservations));
 
     console.log("🌐 API /api/dashboard — brandStats:", JSON.stringify(dashboard.brandStats));
@@ -144,7 +153,7 @@ app.get("/api/dashboard", async (req, res) => {
 // Google Sheets quota. Falls back to a fresh fetch before the first poll.
 app.get("/api/reservations", async (req, res) => {
   try {
-    if (!cachedReservations) cachedReservations = await fetchSheetData();
+    if (!cachedReservations) cachedReservations = await loadReservations();
     res.json(inZone(req.query.tz, () => queryReservations(cachedReservations, req.query)));
   } catch (err) {
     console.error("API /api/reservations error:", err.message);
@@ -155,7 +164,7 @@ app.get("/api/reservations", async (req, res) => {
 // Locations (reservations per pick-up airport, with map coordinates)
 app.get("/api/locations", async (req, res) => {
   try {
-    if (!cachedReservations) cachedReservations = await fetchSheetData();
+    if (!cachedReservations) cachedReservations = await loadReservations();
     res.json(inZone(req.query.tz, () => queryLocations(cachedReservations, req.query)));
   } catch (err) {
     console.error("API /api/locations error:", err.message);
@@ -166,7 +175,7 @@ app.get("/api/locations", async (req, res) => {
 // Analytics: every statistic for a date range, compared with the previous period
 app.get("/api/analytics", async (req, res) => {
   try {
-    if (!cachedReservations) cachedReservations = await fetchSheetData();
+    if (!cachedReservations) cachedReservations = await loadReservations();
     res.json(inZone(req.query.tz, () => queryAnalytics(cachedReservations, req.query)));
   } catch (err) {
     console.error("API /api/analytics error:", err.message);
