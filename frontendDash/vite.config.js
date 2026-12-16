@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { resolve } from 'path'
 
 // Every build gets an id. It is compiled into the app and also written to
 // /version.json, which open dashboards poll: when the id there changes a
@@ -21,6 +22,15 @@ function versionFile() {
 
 export default defineConfig({
   plugins: [react(), versionFile()],
+  // two pages: the public dashboard (/) and the admin side (/admin/)
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        admin: resolve(__dirname, 'admin/index.html'),
+      },
+    },
+  },
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },

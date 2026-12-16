@@ -439,7 +439,9 @@ export function SettingsPage({ connected, lastUpdated, onRefresh, onNavigate }) 
 
           <section className="set-card set-card--note glass-panel">
             <h2><ShieldAlert size={16} /> Access &amp; privacy</h2>
-            <p>The dashboard has no login: anyone with its link can open it. That is why the n8n workflow does not copy customer names, e-mails or phone numbers into the sheet. Keep it that way, or add a password before sharing the link widely.</p>
+            <p>The dashboard is public: anyone with its link can open it, without signing in. That is why the n8n workflow does not copy customer names, e-mails or phone numbers into the sheet. Keep it that way.</p>
+            <p>Editing data, admins and usage statistics are on the admin side, which needs a password.</p>
+            <a className="set-link" href="/admin/"><ShieldAlert size={13} /> Open the admin side</a>
           </section>
         </aside>
       </div>

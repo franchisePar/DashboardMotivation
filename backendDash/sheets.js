@@ -2,7 +2,9 @@ const { google } = require("googleapis");
 const { resolveLocation, pickupOf, detail, PICKUP_DATE, DROPOFF_LOC, DROPOFF_DATE } = require("./locations");
 require("dotenv").config();
 
-const SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"];
+// Read + write: the admin side writes the Users / History / Usage tabs and
+// reservation edits. Reading works even if the sheet is shared as Viewer only.
+const SCOPES = ["https://www.googleapis.com/auth/spreadsheets"];
 
 const COLUMN_MAP = {
   RESERVATION_NUMBER: 0,
@@ -99,8 +101,7 @@ function isThisMonth(date) {
 
 async function fetchSheetData() {
   try {
-    const auth = getAuthClient();
-    const sheets = google.sheets({ version: "v4", auth });
+    const sheets = getSheetsApi();
 
     const response = await sheets.spreadsheets.values.get({
       spreadsheetId: process.env.GOOGLE_SHEET_ID,
@@ -120,8 +121,9 @@ async function fetchSheetData() {
     console.log(`Fetched ${rows.length} rows from sheet (${extraHeaders.length} detail columns)`);
 
     return rows
-      .filter((row) => row && row.length >= 3)
-      .map((row, index) => {
+      .map((row, i) => ({ row, sheetRow: i + 2 })) // sheet row number (row 1 = headers)
+      .filter(({ row }) => row && row.length >= 3)
+      .map(({ row, sheetRow }) => {
         let brand = (row[COLUMN_MAP.BRAND] || "").toUpperCase().trim();
         let status = (row[COLUMN_MAP.STATUS] || "").toUpperCase().trim();
 
@@ -140,7 +142,8 @@ async function fetchSheetData() {
         });
 
         return {
-          id: `row-${index}`,
+          id: `row-${sheetRow}`,
+          sheetRow,
           reservationNumber: row[COLUMN_MAP.RESERVATION_NUMBER] || "",
           status,
           brand: normalizeBrand(brand),
@@ -459,4 +462,12 @@ function queryLocations(reservations, params = {}) {
   };
 }
 
-module.exports = { fetchSheetData, buildDashboardData, queryReservations, queryLocations, parseDate, isConfirmed, dayKey };
+let sheetsApi = null;
+function getSheetsApi() {
+  if (!sheetsApi) sheetsApi = google.sheets({ version: "v4", auth: getAuthClient() });
+  return sheetsApi;
+}
+/** Tests use an in-memory Sheets API. */
+function setSheetsApi(api) { sheetsApi = api; }
+
+module.exports = { getSheetsApi, setSheetsApi, fetchSheetData, buildDashboardData, queryReservations, queryLocations, parseDate, isConfirmed, dayKey };

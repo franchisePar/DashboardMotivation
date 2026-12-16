@@ -28,8 +28,13 @@ const io = new Server(server, {
   cors: { origin: "*", methods: ["GET", "POST"] },
 });
 
+app.set("trust proxy", 1); // Render sits behind a proxy: real visitor IPs for rate limiting
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "200kb" }));
+
+// Admin side (/admin page): accounts, sign-in, data management
+const { router: adminRouter } = require("./auth");
+app.use("/api/admin", adminRouter);
 
 // Every open dashboard sees "today" in its own time zone: sockets join a
 // room per zone and each zone in use gets its own computed dashboard.
