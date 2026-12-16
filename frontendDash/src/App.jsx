@@ -13,6 +13,7 @@ import { safeReload, useRotation, useScreenRuntime } from './screen'
 import { NotificationToast, useAudioUnlock } from './components/NotificationToast'
 import { SkeletonLoader } from './components/SkeletonLoader'
 import { brandLogo } from './format'
+import { useAlerts } from './alerts'
 import { CalendarCheck, Globe, MonitorOff, Trophy } from 'lucide-react'
 import './App.css'
 import { BrandLogo } from './components/BrandLogo'
@@ -25,9 +26,12 @@ const LocationsPage = named(() => import('./components/LocationsPage'), 'Locatio
 const AnalyticsPage = named(() => import('./components/AnalyticsPage'), 'AnalyticsPage')
 const SettingsPage = named(() => import('./components/SettingsPage'), 'SettingsPage')
 const FleetPage = named(() => import('./components/FleetPage'), 'FleetPage')
+const CalendarPage = named(() => import('./components/CalendarPage'), 'CalendarPage')
+const ReportsPage = named(() => import('./components/ReportsPage'), 'ReportsPage')
+const AlertsPage = named(() => import('./components/AlertsPage'), 'AlertsPage')
 
 // pages that can be opened with ?page=… (e.g. the link from Admin → Fleet)
-const PAGES = ['Live Dashboard', 'Reservations', 'Locations', 'Fleet', 'Analytics', 'Settings']
+const PAGES = ['Live Dashboard', 'Reservations', 'Calendar', 'Locations', 'Fleet', 'Reports', 'Analytics', 'Alerts', 'Settings']
 const linkedPage = (() => { const p = new URLSearchParams(window.location.search).get('page'); return PAGES.find((x) => x.toLowerCase() === String(p || '').toLowerCase()) })()
 
 const PageLoading = () => <div className="page-loading">Loading…</div>
@@ -83,8 +87,14 @@ function App() {
   const showAnalytics = activePage === 'Analytics'
   const showSettings = activePage === 'Settings'
   const showFleet = activePage === 'Fleet'
+  const showCalendar = activePage === 'Calendar'
+  const showReports = activePage === 'Reports'
+  const showAlerts = activePage === 'Alerts'
+  const otherPage = showReservations || showLocations || showAnalytics || showSettings || showFleet || showCalendar || showReports || showAlerts
   // pages re-fetch when new sheet data arrives, unless turned off in Settings
   const refreshKey = settings.liveRefresh ? lastUpdated?.getTime() : 0
+  // alerts: the bell shows the new urgent ones; checked every minute and on new data
+  const alertsData = useAlerts(lastUpdated?.getTime())
   // pick-up location handed from the Locations page to the Reservations page
   const [reservationLocation, setReservationLocation] = useState(null)
   const navigate = (label) => {
@@ -189,7 +199,14 @@ function App() {
     <div className="app-container">
       <Sidebar activeLabel={activePage} onNavigate={navigate} />
       <div className="main-area">
-        <Header connected={connected} lastUpdated={lastUpdated} onRefresh={requestRefresh} />
+        <Header
+          connected={connected}
+          lastUpdated={lastUpdated}
+          onRefresh={requestRefresh}
+          alertCount={showAlerts ? 0 : alertsData.important.length}
+          alertLevel={alertsData.important.some((a) => a.level === 'critical') ? 'critical' : 'warning'}
+          onAlerts={() => navigate('Alerts')}
+        />
         <Suspense fallback={<PageLoading />}>
         {showReservations && (
           <ReservationsPage
@@ -200,6 +217,9 @@ function App() {
         )}
         {showAnalytics && <AnalyticsPage refreshKey={refreshKey} />}
         {showFleet && <FleetPage refreshKey={refreshKey} />}
+        {showCalendar && <CalendarPage refreshKey={refreshKey} />}
+        {showReports && <ReportsPage refreshKey={refreshKey} />}
+        {showAlerts && <AlertsPage data={alertsData} onNavigate={navigate} />}
         {showSettings && (
           <SettingsPage
             connected={connected}
@@ -219,7 +239,7 @@ function App() {
         )}
         </Suspense>
         {/* Dashboard stays mounted (hidden) so the globe keeps its state */}
-        <main className="app-main" hidden={showReservations || showLocations || showAnalytics || showSettings || showFleet}>
+        <main className="app-main" hidden={otherPage}>
           <section className="kpi-row">
             <StatCard
               label="Reservations Today"

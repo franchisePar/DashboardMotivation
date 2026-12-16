@@ -1189,3 +1189,14 @@ html[data-theme="dark"] .hourly-card .recharts-bar-rectangle path {
 html[data-theme="dark"] .brand-logo--united {
   content: url('/assets/logos/united-white-Logo.png');
 }
+
+/* alerts bell */
+.topbar__bell { position: relative; }
+.topbar__badge {
+  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  display: grid; place-items: center; font: 700 10.5px/1 var(--font-ui); color: #fff; background: #f59e0b;
+  box-shadow: 0 0 0 2px var(--canvas, #0b1120), 0 4px 10px rgba(245, 158, 11, 0.45);
+}
+.topbar__badge[data-level="critical"] { background: #ef4444; box-shadow: 0 0 0 2px var(--canvas, #0b1120), 0 4px 10px rgba(239, 68, 68, 0.5); animation: badge-pulse 1.6s ease-in-out infinite; }
+@keyframes badge-pulse { 50% { transform: scale(1.12); } }
+html[data-perf="lite"] .topbar__badge { animation: none; }

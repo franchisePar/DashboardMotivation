@@ -14,7 +14,7 @@ import { BrandLogo } from './BrandLogo'
 import pkg from '../../package.json'
 import './SettingsPage.css'
 
-const PAGES = ['Live Dashboard', 'Reservations', 'Locations', 'Fleet', 'Analytics']
+const PAGES = ['Live Dashboard', 'Reservations', 'Calendar', 'Locations', 'Fleet', 'Reports', 'Analytics', 'Alerts']
 const BRANDS = [
   { id: 'ALL', label: 'All brands' },
   { id: 'UNITED', label: 'United' },
@@ -319,7 +319,7 @@ export function SettingsPage({ connected, lastUpdated, onRefresh, onNavigate }) 
             </Row>
             <Row icon={ClipboardList} title="Pages to show" desc="Pages the screen visits between live dashboard periods." disabled={!draft.rotate}>
               <div className="set-seg" role="group" aria-label="Pages to rotate">
-                {['Analytics', 'Locations', 'Fleet', 'Reservations'].map((p) => (
+                {['Analytics', 'Locations', 'Calendar', 'Fleet', 'Alerts', 'Reservations'].map((p) => (
                   <button
                     key={p}
                     type="button"

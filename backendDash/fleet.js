@@ -294,4 +294,4 @@ function createFleetRouters({ io, getReservations }) {
   return { publicRouter, adminRouter: router };
 }
 
-module.exports = { createFleetRouters, parseImport, normStatus, summarize, STATUSES };
+module.exports = { createFleetRouters, parseImport, normStatus, summarize, STATUSES, loadFleet, publicCar, activeCars };

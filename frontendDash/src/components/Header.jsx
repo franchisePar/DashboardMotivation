@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { RefreshCw, Search, Bell } from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
 
-export function Header({ connected, lastUpdated, onRefresh }) {
+export function Header({ connected, lastUpdated, onRefresh, alertCount = 0, alertLevel, onAlerts }) {
   const [now, setNow] = useState(new Date())
   const [spinning, setSpinning] = useState(false)
 
@@ -61,8 +61,14 @@ export function Header({ connected, lastUpdated, onRefresh }) {
           </div>
         )}
 
-        <button className="glass-icon-btn topbar__bell" title="Notifications" aria-label="Notifications">
+        <button
+          className="glass-icon-btn topbar__bell"
+          title={alertCount ? `${alertCount} new alert${alertCount === 1 ? '' : 's'}` : 'Alerts'}
+          aria-label={alertCount ? `Alerts: ${alertCount} new` : 'Alerts'}
+          onClick={onAlerts}
+        >
           <Bell size={18} />
+          {alertCount > 0 && <span className="topbar__badge" data-level={alertLevel}>{alertCount > 9 ? '9+' : alertCount}</span>}
         </button>
 
         <div className="topbar__clock">

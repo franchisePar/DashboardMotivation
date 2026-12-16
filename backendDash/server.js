@@ -203,6 +203,43 @@ app.get("/api/analytics", async (req, res) => {
   }
 });
 
+// Calendar: pick-ups and returns per day, and the list of one day
+const { queryCalendar, queryCalendarDay } = require("./calendar");
+app.get("/api/calendar", async (req, res) => {
+  try {
+    const reservations = await getReservations();
+    res.json(inZone(req.query.tz, () => queryCalendar(reservations, req.query)));
+  } catch (err) {
+    console.error("API /api/calendar error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+app.get("/api/calendar/day", async (req, res) => {
+  try {
+    const reservations = await getReservations();
+    res.json(inZone(req.query.tz, () => queryCalendarDay(reservations, req.query)));
+  } catch (err) {
+    console.error("API /api/calendar/day error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Alerts: worked out from the bookings, the fleet and the sync status
+const { buildAlerts } = require("./alerts");
+const { loadFleet, activeCars, publicCar } = require("./fleet");
+app.get("/api/alerts", async (req, res) => {
+  try {
+    const reservations = cachedReservations || [];
+    let cars = [];
+    try { cars = activeCars(await loadFleet()).map(publicCar); } catch { /* alerts without the fleet */ }
+    const alerts = inZone(req.query.tz, () => buildAlerts({ reservations, cars, sync: { ...status, pollMs: POLL_INTERVAL } }));
+    res.json({ alerts, at: new Date().toISOString() });
+  } catch (err) {
+    console.error("API /api/alerts error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── Socket.IO ───────────────────────────────────────────
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);
