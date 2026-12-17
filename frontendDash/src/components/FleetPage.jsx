@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Car, CheckCircle2, KeyRound, Wrench, Ban, Gauge, CalendarClock, Search, X, Info, RefreshCw, Building2, Layers } from 'lucide-react'
 import { apiFetch, FLEET_EVENT } from '../useSocket'
 import { BrandLogo } from './BrandLogo'
+import { FleetTargets } from './FleetTargets'
 import './AnalyticsPage.css'
 import './FleetPage.css'
 
@@ -111,11 +112,14 @@ export function FleetPage({ refreshKey }) {
 
       <div className="an-scroll glass-scroll">
         {data && !all.length ? (
+          <>
+          <section className="an-grid"><FleetTargets brand={brand} refreshKey={refreshKey} tick={tick} /></section>
           <section className="an-card glass-panel fl-empty">
             <Car size={32} />
             <strong>No cars in the fleet yet</strong>
             <span>Admins add the cars in Admin → Fleet, one by one or pasted from Excel.</span>
           </section>
+          </>
         ) : (
           <>
             <section className="an-kpis">
@@ -135,6 +139,7 @@ export function FleetPage({ refreshKey }) {
 
             {data && (
               <section className="an-grid">
+                <FleetTargets brand={brand} refreshKey={refreshKey} tick={tick} />
                 <section className="an-card glass-panel an-span-4">
                   <header className="an-card__head"><h2><Car size={15} />By brand</h2></header>
                   <ul className="fl-brands">

@@ -47,6 +47,10 @@ const { createFleetRouters } = require("./fleet");
 const fleet = createFleetRouters({ io, getReservations });
 app.use("/api/admin/fleet", fleet.adminRouter);
 app.use("/api/fleet", fleet.publicRouter);
+const { createTargetRouters } = require("./targets");
+const targets = createTargetRouters({ io, getReservations });
+app.use("/api/admin/targets", targets.adminRouter);
+app.use("/api/targets", targets.publicRouter);
 
 // anonymous usage per device (Usage tab) + remote reload of screens
 const { attachUsage, createUsageRouter, flushUsage } = require("./usage");

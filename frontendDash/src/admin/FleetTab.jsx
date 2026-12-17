@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Car, Search, X, Plus, Upload, Loader2, RefreshCw, Save, Trash2, RotateCcw, Info, ExternalLink } from 'lucide-react'
+import { Car, Target, Search, X, Plus, Upload, Loader2, RefreshCw, Save, Trash2, RotateCcw, Info, ExternalLink } from 'lucide-react'
 import { api } from './api'
 import { Notice } from './AdminApp'
+import TargetsPanel from './TargetsPanel'
 
 const BRANDS = ['UNITED', 'MOVIS', 'DRIVO']
 const BRAND_NAME = { ALL: 'All brands', UNITED: 'United', MOVIS: 'Movis', DRIVO: 'Drivo' }
@@ -176,7 +177,7 @@ function ImportDrawer({ onClose, onSaved }) {
   )
 }
 
-export default function FleetTab() {
+function CarsPanel() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -289,5 +290,20 @@ export default function FleetTab() {
       {editing === 'import' && <ImportDrawer onClose={() => setEditing(null)} onSaved={saved} />}
       {editing && editing !== 'import' && <CarDrawer car={editing === 'new' ? null : editing} cars={active} onClose={() => setEditing(null)} onSaved={saved} />}
     </section>
+  )
+}
+
+// Fleet = the car list + the reservation targets per category
+export default function FleetTab() {
+  const [view, setView] = useState(() => (window.location.hash.includes('targets') ? 'targets' : 'cars'))
+  const pick = (v) => { setView(v); history.replaceState(null, '', v === 'targets' ? '#fleet/targets' : '#fleet') }
+  return (
+    <>
+      <div className="adm-seg adm-subnav" role="tablist" aria-label="Fleet sections">
+        <button role="tab" aria-selected={view === 'cars'} className={view === 'cars' ? 'is-active' : ''} onClick={() => pick('cars')}><Car size={14} /> Cars</button>
+        <button role="tab" aria-selected={view === 'targets'} className={view === 'targets' ? 'is-active' : ''} onClick={() => pick('targets')}><Target size={14} /> Targets</button>
+      </div>
+      {view === 'cars' ? <CarsPanel /> : <TargetsPanel />}
+    </>
   )
 }

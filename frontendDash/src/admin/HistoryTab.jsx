@@ -9,7 +9,7 @@ const LABELS = {
   'admin created': 'Admin created', 'admin invited': 'Invited admin', 'invitation accepted': 'Accepted invitation',
   'admin removed': 'Removed admin',
   'revenue set': 'Set real revenue', 'revenue add': 'Added extra revenue', 'revenue removed': 'Removed revenue correction', 'prices filled': 'Filled missing prices',
-  'car added': 'Added car', 'car edited': 'Edited car', 'car removed': 'Removed car', 'car restored': 'Restored car', 'cars imported': 'Imported cars', 'password reset': 'Reset password', 'password reset link created': 'Created reset link',
+  'car added': 'Added car', 'car edited': 'Edited car', 'car removed': 'Removed car', 'car restored': 'Restored car', 'cars imported': 'Imported cars', 'target set': 'Set target', 'password reset': 'Reset password', 'password reset link created': 'Created reset link',
 }
 const when = (iso) => {
   const d = new Date(iso)

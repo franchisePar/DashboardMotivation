@@ -232,10 +232,10 @@ function SheetProblem({ status, onRetry }) {
 
 function Shell({ user, onSignOut, setUser }) {
   const [tab, setTab] = useState(() => {
-    const h = window.location.hash.slice(1)
+    const h = window.location.hash.slice(1).split('/')[0]
     return TABS.some((t) => t.id === h) ? h : TABS[0].id
   })
-  useEffect(() => { window.history.replaceState(null, '', `#${tab}`) }, [tab])
+  useEffect(() => { if (window.location.hash.slice(1).split('/')[0] !== tab) window.history.replaceState(null, '', `#${tab}`) }, [tab])
   const Active = TABS.find((t) => t.id === tab)?.Comp
   return (
     <div className="adm-shell">

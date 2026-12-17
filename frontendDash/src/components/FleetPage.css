@@ -61,3 +61,30 @@ html[data-theme="dark"] .fl-table th { background: rgb(13, 20, 36); }
   .fl-search { width: 100%; }
 }
 .fl-page .an-chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* ── Reservation targets card ─────────────── */
+.ft-month { display: flex; align-items: center; gap: 4px; }
+.ft-month strong { font-size: 13px; min-width: 120px; text-align: center; }
+.ft-month button { display: grid; place-items: center; height: 26px; min-width: 26px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--chip-border); background: var(--chip-bg); color: var(--ink-2); cursor: pointer; font: 600 12px var(--font-ui, Inter, sans-serif); }
+.ft-brands { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 10px; }
+.ft-brands li { display: grid; grid-template-columns: 96px 150px 1fr; align-items: center; gap: 14px; }
+.ft-brands__num { font-size: 13px; color: var(--ink-2); }
+.ft-brands__num strong { font-size: 18px; color: var(--ink-1); }
+.ft-none { font-size: 12.5px; color: var(--ink-3); }
+.ft-bar { display: flex; align-items: center; gap: 10px; min-width: 180px; }
+.ft-bar__track { position: relative; flex: 1; height: 9px; border-radius: 999px; background: var(--chip-bg); border: 1px solid var(--chip-border); }
+.ft-bar__track > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent-blue); transition: width .4s ease; }
+.ft-bar__track > i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-2); opacity: .6; }
+.ft-bar[data-pace="done"] .ft-bar__track > span, .ft-bar[data-pace="on"] .ft-bar__track > span { background: #22c55e; }
+.ft-bar[data-pace="near"] .ft-bar__track > span { background: #f59e0b; }
+.ft-bar[data-pace="behind"] .ft-bar__track > span { background: #ef4444; }
+.ft-bar__pct { font-size: 12.5px; font-weight: 700; min-width: 38px; text-align: right; }
+.ft-pace { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; min-width: 78px; text-align: center; }
+.ft-pace[data-pace="done"], .ft-pace[data-pace="on"] { background: rgba(34,197,94,.15); color: #16a34a; }
+.ft-pace[data-pace="near"] { background: rgba(245,158,11,.15); color: #d97706; }
+.ft-pace[data-pace="behind"] { background: rgba(239,68,68,.15); color: #dc2626; }
+.ft-table td:last-child { min-width: 260px; }
+@media (max-width: 720px) {
+  .ft-brands li { grid-template-columns: 80px 1fr; }
+  .ft-brands li .ft-bar, .ft-brands li .ft-none { grid-column: 1 / -1; }
+}
