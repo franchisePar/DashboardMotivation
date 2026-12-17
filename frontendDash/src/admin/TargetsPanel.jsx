@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Target, ChevronLeft, ChevronRight, Loader2, RefreshCw, Save, Plus, Info, Wand2, ExternalLink, Undo2 } from 'lucide-react'
+import { Target, ChevronLeft, ChevronRight, Loader2, RefreshCw, Save, Info, Wand2, ExternalLink, Undo2, ListPlus } from 'lucide-react'
 import { api } from './api'
 import { Notice } from './AdminApp'
+import CategoryEditor from './CategoryEditor'
 
 const BRANDS = ['UNITED', 'MOVIS', 'DRIVO']
 const BRAND_NAME = { UNITED: 'United', MOVIS: 'Movis', DRIVO: 'Drivo' }
@@ -30,7 +31,7 @@ export default function TargetsPanel() {
   const [edits, setEdits] = useState({}) // "BRAND|CODE" -> { target, model?, add? }
   const [busy, setBusy] = useState(false)
   const [flash, setFlash] = useState(null)
-  const [adding, setAdding] = useState({ code: '', model: '', target: '' })
+  const [editList, setEditList] = useState(false)
 
   const load = useCallback((m, fresh) => {
     setLoading(true)
@@ -89,19 +90,6 @@ export default function TargetsPanel() {
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
 
-  const addCategory = async (e) => {
-    e.preventDefault()
-    const code = adding.code.trim().toUpperCase()
-    if (rows.some((r) => r.code === code)) { setError(`${code} is already in the ${BRAND_NAME[brand]} list.`); return }
-    setBusy(true); setError(null)
-    try {
-      await api('/targets', { method: 'PUT', body: { month, items: [{ brand, code, model: adding.model, target: adding.target || '0', add: true }] } })
-      setAdding({ code: '', model: '', target: '' })
-      setFlash(`${code} added to ${BRAND_NAME[brand]}.`); setTimeout(() => setFlash(null), 4000)
-      load(month, true)
-    } catch (err) { setError(err.message) } finally { setBusy(false) }
-  }
-
   const isCurrent = data && month === data.currentMonth
   const isPast = data && month < data.currentMonth
 
@@ -112,31 +100,36 @@ export default function TargetsPanel() {
         <div className="adm-actions">
           <a className="adm-btn adm-btn--ghost" href="/?page=Fleet" target="_blank" rel="noreferrer"><ExternalLink size={14} /> Public page</a>
           <button className="adm-btn adm-btn--ghost" onClick={() => load(month, true)} disabled={loading}><RefreshCw size={14} className={loading ? 'adm-spin' : ''} /> Reload</button>
-          {dirty > 0 && <button className="adm-btn" onClick={() => setEdits({})} disabled={busy}><Undo2 size={14} /> Discard</button>}
-          <button className="adm-btn adm-btn--primary" onClick={save} disabled={!dirty || busy}>
-            {busy ? <Loader2 size={15} className="adm-spin" /> : <Save size={15} />} {dirty ? `Save ${dirty} target${dirty === 1 ? '' : 's'}` : 'Saved'}
-          </button>
+          {!editList && dirty > 0 && <button className="adm-btn" onClick={() => setEdits({})} disabled={busy}><Undo2 size={14} /> Discard</button>}
+          {!editList && (
+            <button className="adm-btn adm-btn--primary" onClick={save} disabled={!dirty || busy}>
+              {busy ? <Loader2 size={15} className="adm-spin" /> : <Save size={15} />} {dirty ? `Save ${dirty} target${dirty === 1 ? '' : 's'}` : 'Saved'}
+            </button>
+          )}
         </div>
       </div>
       <p className="adm-muted adm-nowrapflex"><Info size={13} /><span>Number of confirmed reservations wanted per car category in a month. A target applies to the month you set it for <b>and every month after</b>, until you change it. Bookings count in the month they were received, matched by the ACRISS code in their car group. Undo any change from History.</span></p>
 
       <div className="adm-filters adm-targets__bar">
         <div className="adm-monthnav">
-          <button className="adm-btn adm-btn--ghost" onClick={() => go(-1)} disabled={!month || loading} aria-label="Previous month"><ChevronLeft size={16} /></button>
+          <button className="adm-btn adm-btn--ghost" onClick={() => go(-1)} disabled={!month || loading || editList} aria-label="Previous month"><ChevronLeft size={16} /></button>
           <strong>{month ? monthLabel(month) : '…'}</strong>
-          <button className="adm-btn adm-btn--ghost" onClick={() => go(1)} disabled={!month || loading} aria-label="Next month"><ChevronRight size={16} /></button>
-          {data && !isCurrent && <button className="adm-btn adm-btn--ghost" onClick={() => goTo(data.currentMonth)}>This month</button>}
+          <button className="adm-btn adm-btn--ghost" onClick={() => go(1)} disabled={!month || loading || editList} aria-label="Next month"><ChevronRight size={16} /></button>
+          {data && !isCurrent && !editList && <button className="adm-btn adm-btn--ghost" onClick={() => goTo(data.currentMonth)}>This month</button>}
         </div>
         <div className="adm-seg" role="radiogroup" aria-label="Brand">
           {BRANDS.map((x) => <button key={x} role="radio" aria-checked={brand === x} className={brand === x ? 'is-active' : ''} onClick={() => setBrand(x)}>{BRAND_NAME[x]}{brandDirty(x) ? <em className="adm-dirty">{brandDirty(x)}</em> : null}</button>)}
         </div>
-        <button className="adm-btn" onClick={fillFromLastMonth} disabled={!data} title="Put last month's bookings in every empty target of this brand"><Wand2 size={14} /> Fill empty from last month</button>
+        {!editList && <button className="adm-btn" onClick={fillFromLastMonth} disabled={!data} title="Put last month's bookings in every empty target of this brand"><Wand2 size={14} /> Fill empty from last month</button>}
+        {!editList && <button className="adm-btn" onClick={() => { if (dirty && !window.confirm(`Save or discard your ${dirty} target change${dirty === 1 ? '' : 's'} first? They will be lost.`)) return; setEdits({}); setEditList(true) }} disabled={!data}><ListPlus size={14} /> Edit list</button>}
       </div>
 
       {flash && <Notice tone="good">{flash}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
 
-      {!data ? <div className="adm-loading"><Loader2 className="adm-spin" /></div> : (
+      {!data ? <div className="adm-loading"><Loader2 className="adm-spin" /></div> : editList ? (
+        <CategoryEditor key={data.month} data={data} brand={brand} onCancel={() => setEditList(false)} onSaved={(msg) => { setEditList(false); setFlash(msg); setTimeout(() => setFlash(null), 5000); load(month, true) }} />
+      ) : (
         <>
           <div className="adm-fleet-kpis adm-targets__kpis">
             <div><span>Target {BRAND_NAME[brand]}</span><strong>{totals.target.toLocaleString()}</strong></div>
@@ -156,7 +149,7 @@ export default function TargetsPanel() {
                   const p = pace(r.actual, t, data.elapsed)
                   const inherited = r.targetFrom && r.targetFrom !== month && !changed
                   return (
-                    <tr key={r.code} className={changed ? 'is-changed' : ''}>
+                    <tr key={r.id || r.code} className={changed ? 'is-changed' : ''}>
                       <td className="adm-mono adm-strong">{r.code}</td>
                       <td>{r.model || <span className="adm-empty">—</span>}</td>
                       <td className="num adm-dim">{r.lastMonth || '–'}</td>
@@ -180,19 +173,12 @@ export default function TargetsPanel() {
             </table>
           </div>
 
-          <form className="adm-targets__add" onSubmit={addCategory}>
-            <strong><Plus size={14} /> Add a category to {BRAND_NAME[brand]}</strong>
-            <input value={adding.code} onChange={(e) => setAdding((o) => ({ ...o, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) }))} placeholder="Code, e.g. CDMR" aria-label="Category code" required minLength={2} />
-            <input value={adding.model} onChange={(e) => setAdding((o) => ({ ...o, model: e.target.value }))} placeholder="Model (optional)" aria-label="Model" />
-            <input value={adding.target} onChange={(e) => setAdding((o) => ({ ...o, target: e.target.value.replace(/[^\d]/g, '').slice(0, 6) }))} placeholder="Target" inputMode="numeric" aria-label="Target" />
-            <button className="adm-btn" disabled={busy || adding.code.length < 2}><Plus size={14} /> Add</button>
-          </form>
 
           {(b.other.length > 0 || b.noGroup > 0) && (
             <p className="adm-muted adm-nowrapflex adm-targets__other">
               <Info size={13} /><span>{BRAND_NAME[brand]} bookings this month that match no category above:{' '}
               {b.other.slice(0, 12).map((o) => `${o.name} (${o.count})`).join(', ')}{b.other.length > 12 ? `, + ${b.other.length - 12} more` : ''}
-              {b.noGroup ? `${b.other.length ? '; ' : ''}${b.noGroup} without a car group` : ''}. Add a category with that code to count them.</span>
+              {b.noGroup ? `${b.other.length ? '; ' : ''}${b.noGroup} without a car group` : ''}. Use Edit list to add a line with that code and count them.</span>
             </p>
           )}
         </>

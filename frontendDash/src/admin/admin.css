@@ -387,3 +387,32 @@ tr.is-changed .adm-target-input { border-color: #f59e0b; }
 @media (max-width: 720px) { .adm-targets__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .adm-nowrapflex { flex-wrap: nowrap; align-items: flex-start; } .adm-nowrapflex > svg { flex: none; margin-top: 4px; }
 .adm-dim { color: var(--ink-3); }
+
+/* ── Targets → Edit list ─────────────────────── */
+.adm-cated__head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.adm-cated__head .adm-actions { flex: none; }
+.adm-cated__counts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.adm-cated__counts span { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: rgba(245,158,11,.15); color: #d97706; font-weight: 600; }
+.adm-cated__table td { vertical-align: top; }
+.adm-cated__table tbody tr { cursor: default; }
+.adm-cated__table select, .adm-cated__table input { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--chip-border); background: var(--input-bg, rgba(255,255,255,.06)); color: inherit; font: 13px var(--font-ui, Inter, sans-serif); }
+.adm-cated__table select { width: 110px; }
+.adm-cated__table input.adm-mono { width: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+.adm-cated__table td:nth-child(3) input { width: 100%; min-width: 220px; }
+.adm-cated__table small { display: block; font-size: 11px; color: #d97706; margin-top: 3px; }
+.adm-cated__table tr.is-new td { background: rgba(34,197,94,.08); }
+.adm-cated__table tr.is-changed td { background: rgba(245,158,11,.08); }
+.adm-cated__table tr.is-removed td { opacity: .5; }
+.adm-cated__table tr.is-removed input { text-decoration: line-through; }
+.adm-cated__table tr.is-bad td { background: rgba(239,68,68,.10); }
+.adm-cated__table tr.is-bad input.adm-mono { border-color: #ef4444; }
+.adm-cated__act { width: 48px; text-align: right; }
+.adm-cated__act .adm-btn { height: 32px; padding: 0 9px; }
+.adm-cated__foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.adm-cated__paste { margin-top: 10px; display: grid; gap: 8px; }
+.adm-cated__paste textarea { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--chip-border); background: var(--input-bg, rgba(255,255,255,.06)); color: inherit; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.adm-cated__paste .adm-actions { justify-content: flex-end; align-items: center; }
+@media (max-width: 720px) {
+  .adm-cated__head { flex-direction: column; }
+  .adm-cated__table td:nth-child(3) input { min-width: 160px; }
+}
