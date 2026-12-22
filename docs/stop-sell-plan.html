@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stop-sell guard plan</title>
+<meta name="claude:search" content="A plan to confirm before building a stop-sell guard for a car-rental fleet dashboard. It holds a clickable prototype of a category-by-airport capacity grid with sample data, the counting strategy, the system architecture, open decisions and the build schedule. Dark glass dashboard style with red stop-sell alerts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef2f8,#0a1020);--panel:light-dark(#ffffff,#121b30);--panel2:light-dark(#f5f7fb,#18233c);
+  --line:light-dark(#dde3ee,#243152);--ink:light-dark(#0f172a,#e8eefc);--ink2:light-dark(#475569,#9fb0d0);
+  --blue:#3b82f6;--red:#e5484d;--amber:#f59e0b;--green:#22a55a;
+  --redbg:light-dark(#fde8e8,#3a1418);--ambbg:light-dark(#fff4dc,#3a2a0c);--grnbg:light-dark(#e3f6ea,#0f2e1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 14px;font-weight:800}
+h3{font-size:18px;margin:0 0 8px}
+p{max-width:70ch;margin:0 0 12px}
+.lead{font-size:18px;color:var(--ink2)}
+.hero{background:linear-gradient(180deg,light-dark(#dfe8fb,#0e1830),var(--bg))}
+.nav{display:flex;gap:6px;overflow-x:auto;margin-top:18px;padding-bottom:4px}
+.nav a{flex:none;padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
+.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:18px}
+.ask div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.ask b{display:block;font-size:28px;line-height:1.1}
+.ask span{color:var(--ink2);font-size:14px}
+/* prototype */
+.app{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 20px 60px -30px rgba(0,0,0,.45)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:flex;padding:3px;gap:2px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--ink2);font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.alert{display:flex;gap:12px;align-items:flex-start;background:var(--redbg);border:1px solid var(--red);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.alert strong{color:var(--red)}
+.alert .dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--red);margin-top:6px;box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 25%,transparent)}
+.alert.ok{background:var(--grnbg);border-color:var(--green)}.alert.ok .dot{background:var(--green);box-shadow:none}.alert.ok strong{color:var(--green)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:14px;white-space:nowrap}
+th{color:var(--ink2);font-weight:600;font-size:13px}
+.grid td.cell{padding:4px}
+.cell button{width:100%;min-width:92px;min-height:52px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;text-align:left;padding:6px 9px;line-height:1.25}
+.cell button small{display:block;font-weight:500;font-size:12px;color:var(--ink2)}
+.cell button[data-s=watch]{background:var(--ambbg);border-color:var(--amber)}
+.cell button[data-s=stop]{background:var(--redbg);border-color:var(--red)}
+.cell button[data-s=stop] b{color:var(--red)}
+.cell button[aria-pressed=true]{outline:3px solid var(--blue);outline-offset:1px}
+.cell button:disabled{opacity:.45;cursor:default}
+.code{font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpis div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpis span{display:block;font-size:13px;color:var(--ink2)}.kpis b{font-size:22px}
+.days{display:flex;align-items:flex-end;gap:3px;height:150px;position:relative;padding-top:8px;border-bottom:1px solid var(--line)}
+.days i{flex:1;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.days i.full{background:var(--red)}
+.days i.today{outline:2px solid var(--ink);outline-offset:1px}
+.days .cap{position:absolute;left:0;right:0;border-top:2px dashed var(--red)}
+.days .cap span{position:absolute;right:0;top:-20px;font-size:12px;color:var(--red);font-weight:700;background:var(--panel2);padding:0 4px}
+.dlab{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:4px}
+.rets{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+.rets li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rets li span{color:var(--ink2)}
+.avail input{width:64px;min-height:40px;font:600 16px Inter,sans-serif;text-align:right;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.note{font-size:13px;color:var(--ink2)}
+/* text sections */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.rule{display:flex;gap:12px;align-items:baseline}
+.rule b.big{font-size:40px;line-height:1;color:var(--blue);flex:none;width:44px}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:12px}
+.levels div{border-radius:12px;padding:12px;border:1px solid var(--line)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;counter-reset:f}
+.flow div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative}
+.flow div b{display:block;margin-bottom:4px}
+.flow div span{font-size:14px;color:var(--ink2)}
+.flow div.hot{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.q{display:grid;gap:10px}
+.q div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 10px}
+.q div>b:first-child{grid-row:span 2;font-size:22px;color:var(--blue)}
+.q em{font-style:normal;color:var(--green);font-weight:600}
+.steps{display:grid;gap:8px}
+.steps div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.steps b{color:var(--blue)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;background:var(--panel2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+footer{color:var(--ink2);font-size:14px}
+@media(prefers-reduced-motion:no-preference){.days i{transition:height .3s}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <h1>Stop-sell guard: plan to confirm</h1>
+    <p class="lead">For each car category at each airport, the dashboard tells you <b>before you overbook</b>. It turns the alert red and urgent when a category must be put on stop sell. It also says <b>until when</b>, because it knows when each car comes back.</p>
+    <div class="ask">
+      <div><b>2 rules</b><span>Your monthly rule (cars × 3) plus a day-by-day check of cars out and cars returning</span></div>
+      <div><b>8 decisions</b><span>Answer them below. Each one has my recommendation, so "OK to all" works too</span></div>
+      <div><b>Tomorrow 7:00</b><span>I start building at 7:00 Morocco time once you confirm; first version the same day</span></div>
+    </div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#prototype">Prototype</a><a href="#strategy">Strategy</a><a href="#architecture">Architecture</a><a href="#decisions">Decisions</a><a href="#schedule">Schedule</a>
+    </nav>
+  </div>
+</header>
+
+<section class="band" id="prototype">
+  <div class="wrap">
+    <h2>Prototype: click a cell, change a number</h2>
+    <p class="note">Sample data for United, December 2026, today = 17 Dec. The real version reads your bookings. Change "Cars available" on the right and the statuses update.</p>
+    <div class="app">
+      <div class="bar">
+        <div class="seg" role="group" aria-label="Brand"><button aria-pressed="true">United</button><button aria-pressed="false" disabled>Movis</button><button aria-pressed="false" disabled>Drivo</button></div>
+        <div class="seg" role="group" aria-label="View" id="view"><button aria-pressed="true" data-v="month">Month rule (×3)</button><button aria-pressed="false" data-v="day">Day by day</button></div>
+      </div>
+      <div id="alerts"></div>
+      <div class="scroll"><table class="grid" id="grid"></table></div>
+      <div class="cols">
+        <div class="box" id="detail"></div>
+        <div class="box">
+          <h3>Cars available (admin)</h3>
+          <p class="note">Admin → Fleet → Availability. One number per category and airport. It applies from the month you set it until you change it.</p>
+          <div class="scroll"><table class="avail" id="avail"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="strategy" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Strategy: two checks, one alert</h2>
+    <div class="two">
+      <div class="card">
+        <div class="rule"><b class="big">1</b><div><h3>Month rule: booked ≥ cars × 3</h3>
+        <p>Each car should be rented 3 times a month. So at an airport, a category with 8 cars can take <b>24 rentals</b> in the month. The system counts confirmed bookings of that category picked up at that airport in the month. When the count reaches 24, it raises <b>stop sell mandatory</b>.</p>
+        <p class="note">Example: RAK · ECMR · 8 cars → limit 24. At 20 bookings (83%) it shows a warning; at 24 it is urgent.</p></div></div>
+      </div>
+      <div class="card">
+        <div class="rule"><b class="big">2</b><div><h3>Day by day: cars out vs cars available</h3>
+        <p>For every day ahead, the system counts how many cars of the category are out: picked up and <b>not yet returned</b>, plus a cleaning time after each return. If on one day the cars out reach the cars available, there is no car left. The category must go on stop sell <b>for those dates</b>, even when the month rule is still fine, for example with long rentals over Christmas.</p>
+        <p class="note">This answers "how much time": the stop sell runs from the first full day to the day enough cars are back. The list of returns shows exactly when each car comes back.</p></div></div>
+      </div>
+    </div>
+    <div class="levels">
+      <div style="background:var(--grnbg)"><b>OK</b><br><span class="note">under 80% of the limit</span></div>
+      <div style="background:var(--ambbg)"><b>Watch</b><br><span class="note">80% or more: an orange warning in the bell</span></div>
+      <div style="background:var(--redbg)"><b style="color:var(--red)">Stop sell mandatory</b><br><span class="note">limit reached (month) or no car left on a day: urgent alert</span></div>
+      <div style="background:var(--redbg);border-color:var(--red)"><b style="color:var(--red)">Overbooked</b><br><span class="note">more bookings than cars on a day: urgent, with the bookings involved</span></div>
+    </div>
+    <h3 style="margin-top:22px">How the alert reaches you</h3>
+    <div class="two">
+      <div class="card"><b>On every screen.</b> The bell turns red and the Alerts page lists it first, for example "Stop sell RAK · ECMR (United): 24 of 24 booked this month; no car free 21–27 Dec; first car back 23 Dec 14:30". A red strip shows on the live dashboard and in TV mode.</div>
+      <div class="card"><b>Tracked until it is done.</b> Each stop sell is logged in a new <code>StopSells</code> tab of your Google Sheet. An admin clicks <b>"Stop sell applied"</b> once it is closed with the brokers. When the numbers go back under the limit, the dashboard says <b>"You can reopen"</b>. Optional: an email to the admins on each new stop sell.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="architecture">
+  <div class="wrap">
+    <h2>Architecture: built on what is already running</h2>
+    <p>No new server or service. It reuses the Google Sheet, the backend on Render (reads bookings every 30 s) and the dashboard on Vercel.</p>
+    <div class="flow">
+      <div><b>Bookings sheet</b><span>pick-up airport, pick-up and return date/time, car group (ACRISS code), status</span></div>
+      <div><b>Availability tab (new)</b><span>brand · airport · category · cars · from month, set in Admin</span></div>
+      <div class="hot"><b>Capacity engine (new)</b><span><code>backendDash/capacity.js</code>: month count, day-by-day cars out, returns, status, after every sheet read</span></div>
+      <div><b>StopSells tab (new)</b><span>each alert: opened, applied by, can reopen, closed; history and undo</span></div>
+      <div><b>Screens</b><span>live push (socket) to the Fleet page, the bell, the Alerts page, the TV strip; admin grid</span></div>
+    </div>
+    <div class="two" style="margin-top:16px">
+      <div class="card">
+        <h3>Backend (Render)</h3>
+        <p><code>capacity.js</code>: for each brand × airport × category it works out the limit (cars × 3), the bookings this month, the cars out each day for the next 60 days, the returns, the stop-sell window and the status.</p>
+        <p><code>GET /api/capacity?month=</code> (everyone) · <code>/api/admin/capacity</code>: set cars, fill from the Cars list, mark a stop sell as applied.</p>
+        <p>Alerts: a new "Stop sell" rule in <code>alerts.js</code> (urgent). The socket sends <code>capacity_changed</code> whenever a status changes.</p>
+      </div>
+      <div class="card">
+        <h3>Dashboard (Vercel)</h3>
+        <p><b>Admin → Fleet → Availability</b>: a grid of categories × airports per brand to type the cars available. <b>Fill from the Cars list</b> counts the cars by group and station.</p>
+        <p><b>Fleet page → Capacity &amp; stop sell</b>: the grid in the prototype above, with the detail panel (month bar, day chart, returns).</p>
+        <p><b>Bell, Alerts page, TV mode</b>: the red stop-sell alert and the strip.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>New tabs in the Google Sheet</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Tab</th><th>Columns</th><th>Written by</th></tr></thead>
+        <tbody>
+          <tr><td><b>Availability</b></td><td>id, month, brand, airport, code, cars, setAt, setBy, removedAt</td><td>Admins; undo from History</td></tr>
+          <tr><td><b>StopSells</b></td><td>id, brand, airport, code, reason, openedAt, windowFrom, windowTo, appliedAt, appliedBy, reopenAt, closedAt</td><td>The system; admins mark "applied"</td></tr>
+          <tr><td><b>Settings</b> (2 values)</td><td>turns per month = 3, warning at = 80%, cleaning time = 3 h</td><td>Admins</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="decisions" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Decisions I need (my recommendation in green)</h2>
+    <div class="q">
+      <div><b>1</b><b>Cars available per brand, or shared by the 3 brands at an airport?</b><span><em>Per brand</em>, like the targets: each brand has its own categories. Say so if United, Movis and Drivo share the same cars at an airport.</span></div>
+      <div><b>2</b><b>Which bookings count in the month?</b><span><em>By pick-up date</em> in the month, because that is when the car is used. Received date is used only for the targets.</span></div>
+      <div><b>3</b><b>One-way rentals (pick up RAK, return CMN)?</b><span><em>Count at the pick-up airport</em>. On the day-by-day view, the car is added to the return airport when it comes back.</span></div>
+      <div><b>4</b><b>Cleaning time after a return before the car can go out again?</b><span><em>3 hours</em>, editable.</span></div>
+      <div><b>5</b><b>When to warn before the limit?</b><span><em>At 80%</em> (orange), urgent at 100%.</span></div>
+      <div><b>6</b><b>Email the admins on each new stop sell?</b><span><em>Yes</em>, one email per new stop sell, not repeated.</span></div>
+      <div><b>7</b><b>How do you enter the cars available?</b><span><em>Typed per month, carried forward</em>, plus a "Fill from the Cars list" button if your Cars tab is complete.</span></div>
+      <div><b>8</b><b>Which airports?</b><span><em>Taken from the pick-up places in your bookings</em> (RAK, CMN, AGA, TNG, FEZ…), plus any you add.</span></div>
+    </div>
+    <p class="note" style="margin-top:12px">One thing to check on your side: the car group column of the bookings must hold the ACRISS code (MCMR, ECMR…). If it holds names like "Economy", tell me and I will map them.</p>
+  </div>
+</section>
+
+<section class="band" id="schedule">
+  <div class="wrap">
+    <h2>Schedule from 7:00 tomorrow</h2>
+    <div class="steps">
+      <div><b>7:00</b><span>Capacity engine and the Availability and StopSells tabs; tests with sample bookings (month rule, day by day, one-way, cleaning time)</span></div>
+      <div><b>9:30</b><span>Admin → Fleet → Availability grid, with fill from the Cars list and undo</span></div>
+      <div><b>11:00</b><span>Fleet page: Capacity &amp; stop sell grid and detail panel (day chart, returns, window)</span></div>
+      <div><b>13:00</b><span>Urgent alerts: bell, Alerts page, TV strip, "Stop sell applied" / "You can reopen", email</span></div>
+      <div><b>14:30</b><span>Full test on desktop, phone and TV, then push live and send you a short how-to</span></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">Plan for the United / Movis / Drivo dashboard. The prototype numbers are samples.</div></footer>
+
+<script>
+{
+const AIRPORTS = ['RAK', 'CMN', 'AGA', 'TNG', 'FEZ']
+const CATS = [['MCMR', 'Kia Picanto'], ['ECMR', 'Dacia Sandero'], ['CCMR', 'Dacia Logan'], ['IFMR', 'Dacia Duster'], ['SFMD', 'Dacia Duster Diesel'], ['IVMR', 'Dacia Lodgy']]
+const TODAY = 17, DAYS = 31, AHEAD = 21
+const avail = {}
+const defaults = { RAK: [10, 8, 6, 6, 3, 2], CMN: [8, 7, 6, 4, 3, 2], AGA: [5, 6, 4, 3, 2, 0], TNG: [4, 4, 3, 2, 2, 0], FEZ: [3, 3, 2, 2, 0, 0] }
+AIRPORTS.forEach((a) => CATS.forEach(([c], i) => { avail[a + c] = defaults[a][i] }))
+// sample bookings: seeded so the page shows the same each time
+let seed = 7
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const load = { RAK: 1.0, CMN: 0.8, AGA: 0.82, TNG: 0.6, FEZ: 0.55 }
+const bookings = {}
+AIRPORTS.forEach((a) => CATS.forEach(([c], i) => {
+  const list = []
+  const n = Math.round(defaults[a][i] * 3 * load[a] * (i === 1 ? 1.12 : i === 3 ? 0.95 : 0.78) + (rnd() - 0.5) * 3)
+  for (let k = 0; k < Math.max(0, n); k++) {
+    const p = 1 + Math.floor(rnd() * 30)
+    let len = 2 + Math.floor(rnd() * rnd() * 11)
+    if (p > 19 && p < 26 && rnd() < 0.45) len += 3
+    const h = 9 + Math.floor(rnd() * 10), m = rnd() < 0.5 ? 0 : 30
+    list.push({ p, r: p + len + (h + m / 60) / 24, h, m, ref: 'UN-' + (48200 + Math.floor(rnd() * 900)) })
+  }
+  bookings[a + c] = list
+}))
+const fmt = (d) => `${Math.floor(d) > 31 ? Math.floor(d) - 31 : Math.floor(d)} ${Math.floor(d) > 31 ? 'Jan' : 'Dec'}`
+function stats(a, c) {
+  const cars = avail[a + c], list = bookings[a + c], quota = cars * 3
+  const booked = list.filter((b) => b.p < DAYS + 1).length
+  const out = []
+  for (let d = TODAY; d < TODAY + AHEAD; d++) out.push(list.filter((b) => b.p < d + 1 && b.r + 0.125 > d).length)
+  const full = out.map((n, i) => (n >= cars && cars > 0 ? TODAY + i : null)).filter((x) => x != null)
+  const rets = list.filter((b) => b.r >= TODAY && b.r < TODAY + AHEAD).sort((x, y) => x.r - y.r)
+  const pct = quota ? booked / quota : 0
+  const monthS = !cars ? 'none' : pct >= 1 ? 'stop' : pct >= 0.8 ? 'watch' : 'ok'
+  const dayS = !cars ? 'none' : full.length ? 'stop' : Math.max(...out) >= cars * 0.8 ? 'watch' : 'ok'
+  let reopen = null
+  if (full.length) { const last = full[full.length - 1]; reopen = rets.find((b) => b.r >= last) || null }
+  return { cars, quota, booked, pct, out, full, rets, monthS, dayS, reopen, peak: Math.max(...out) }
+}
+let view = 'month', sel = 'RAKECMR'
+const $ = (id) => document.getElementById(id)
+const status = (s) => (view === 'month' ? s.monthS : s.dayS)
+function render() {
+  const all = []
+  $('grid').innerHTML = `<thead><tr><th>Category</th>${AIRPORTS.map((a) => `<th>${a}</th>`).join('')}</tr></thead><tbody>${CATS.map(([c, m]) => `<tr><td><span class="code">${c}</span><br><small class="note">${m}</small></td>${AIRPORTS.map((a) => {
+    const s = stats(a, c); const st = status(s)
+    if (st === 'stop' || s.monthS === 'stop' || s.dayS === 'stop') all.push([a, c, s])
+    const main = view === 'month' ? `<b>${s.booked}</b> / ${s.quota}<small>${s.cars} cars · ${Math.round(s.pct * 100)}%</small>` : `<b>${s.peak}</b> / ${s.cars} out<small>${s.full.length ? `full ${fmt(s.full[0])}–${fmt(s.full[s.full.length - 1])}` : 'free every day'}</small>`
+    return `<td class="cell"><button data-k="${a + c}" data-s="${st}" aria-pressed="${sel === a + c}" ${s.cars ? '' : 'disabled'}>${s.cars ? main : 'no cars<small>not sold here</small>'}</button></td>`
+  }).join('')}</tr>`).join('')}</tbody>`
+  $('alerts').innerHTML = all.length ? `<div class="alert"><span class="dot"></span><div><strong>Stop sell mandatory: ${all.length} categor${all.length === 1 ? 'y' : 'ies'}</strong><br>${all.slice(0, 4).map(([a, c, s]) => `${a} · ${c}: ${s.monthS === 'stop' ? `${s.booked} of ${s.quota} booked this month` : `${s.booked} of ${s.quota} this month`}${s.full.length ? `, no car free ${fmt(s.full[0])}–${fmt(s.full[s.full.length - 1])}` : ''}`).join('<br>')}${all.length > 4 ? `<br>+ ${all.length - 4} more` : ''}</div></div>` : '<div class="alert ok"><span class="dot"></span><div><strong>No stop sell needed</strong><br>Every category is under its limit.</div></div>'
+  const [a, c] = [sel.slice(0, 3), sel.slice(3)]
+  const s = stats(a, c), model = CATS.find((x) => x[0] === c)[1]
+  const max = Math.max(s.cars, s.peak, 1)
+  const why = s.monthS === 'stop' || s.dayS === 'stop'
+  $('detail').innerHTML = `<h3>${a} · <span class="code">${c}</span> ${model}</h3>
+    ${why ? `<div class="alert" style="margin:8px 0"><span class="dot"></span><div><strong>Stop sell mandatory</strong><br>${s.monthS === 'stop' ? `Month limit reached: ${s.booked} bookings for ${s.cars} cars × 3 = ${s.quota}. ` : ''}${s.full.length ? `No car free from ${fmt(s.full[0])} to ${fmt(s.full[s.full.length - 1])}. ` : ''}${s.reopen ? `Can reopen after ${fmt(s.reopen.r)} ${s.reopen.h}:${String(s.reopen.m).padStart(2, '0')} (${s.reopen.ref} returns).` : s.monthS === 'stop' ? 'Stays closed for the rest of the month unless cars are added.' : ''}</div></div>` : ''}
+    <div class="kpis"><div><span>Cars available</span><b>${s.cars}</b></div><div><span>Limit (×3)</span><b>${s.quota}</b></div><div><span>Booked Dec</span><b>${s.booked}</b></div><div><span>Left to sell</span><b style="color:${s.quota - s.booked <= 0 ? 'var(--red)' : 'inherit'}">${Math.max(0, s.quota - s.booked)}</b></div></div>
+    <p class="note" style="margin:10px 0 4px">Cars out each day, next 3 weeks (red = no car left)</p>
+    <div class="days" aria-label="Cars out per day">${s.out.map((n, i) => `<i class="${n >= s.cars ? 'full' : ''} ${i === 0 ? 'today' : ''}" style="height:${(n / max) * 100}%" title="${fmt(TODAY + i)}: ${n} of ${s.cars} cars out"></i>`).join('')}<div class="cap" style="bottom:${(s.cars / max) * 100}%"><span>${s.cars} cars</span></div></div>
+    <div class="dlab"><span>${fmt(TODAY)} (today)</span><span>${fmt(TODAY + 10)}</span><span>${fmt(TODAY + AHEAD - 1)}</span></div>
+    <p class="note" style="margin:14px 0 4px">Cars coming back</p>
+    <ul class="rets">${s.rets.slice(0, 12).map((b) => `<li><b>${fmt(b.r)} ${b.h}:${String(b.m).padStart(2, '0')}</b><span>${b.ref} · out since ${fmt(b.p)}</span></li>`).join('') || '<li><span>No return in the next 3 weeks</span></li>'}</ul>`
+  $('avail').innerHTML = `<thead><tr><th>${a}</th><th>Cars</th><th>Limit</th></tr></thead><tbody>${CATS.map(([cc]) => `<tr><td class="code">${cc}</td><td><input id="av-${a}${cc}" inputmode="numeric" value="${avail[a + cc]}" aria-label="Cars available ${a} ${cc}"></td><td>${avail[a + cc] * 3}</td></tr>`).join('')}</tbody>`
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#grid button[data-k]'); if (b) { sel = b.dataset.k; render() }
+  const v = e.target.closest('#view button'); if (v) { view = v.dataset.v; document.querySelectorAll('#view button').forEach((x) => x.setAttribute('aria-pressed', x === v)); render() }
+})
+document.addEventListener('change', (e) => {
+  if (!e.target.id?.startsWith('av-')) return
+  const n = Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0))
+  avail[e.target.id.slice(3)] = n; render()
+})
+render()
+}
+</script>
+</body>
+</html>
