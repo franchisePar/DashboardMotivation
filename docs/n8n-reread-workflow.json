@@ -1,0 +1,172 @@
+{
+  "name": "Re-read reservation emails since 01/09/2026",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "215bdfae-a5ab-40b8-a5b4-8be843899a19",
+      "name": "Start (by hand)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "21acb179-60e2-4b3e-9f62-3ee841439feb",
+              "name": "from",
+              "value": "2026-09-01T00:00:00Z",
+              "type": "string"
+            },
+            {
+              "id": "e5d237ea-aecc-41d6-810c-2701fda1e98b",
+              "name": "to",
+              "value": "2026-10-01T00:00:00Z",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "aefee6a7-53b3-44f8-97bb-0dca0a5e7bef",
+      "name": "Period",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Change only these 2 dates: one month per run.\nSep: 2026-09-01 → 2026-10-01\nOct: 2026-10-01 → 2026-11-01\nNov: 2026-11-01 → 2026-12-01\nDec: 2026-12-01 → tomorrow",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "output": "raw",
+        "filtersUI": {
+          "values": {
+            "filterBy": "filters",
+            "filters": {
+              "receivedAfter": "={{ $('Period').first().json.from }}",
+              "receivedBefore": "={{ $('Period').first().json.to }}"
+            }
+          }
+        },
+        "options": {}
+      },
+      "id": "efbcde55-8394-4b5f-9a4b-627dca751921",
+      "name": "Read emails of the period",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "notes": "Pick your Outlook account and the folder(s) of the reservation emails. Output must stay Raw.",
+      "notesInFlow": true,
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "// ═══════════════════════════════════════════════════════════\n// RE-READ OLD RESERVATION EMAILS (one-time, run by hand)\n// Same extraction as the live \"Extract Reservation Data\" node,\n// plus: oldest email first, the email's real date as receivedAt,\n// only emails of the Period, each email once, + Email Subject.\n// ═══════════════════════════════════════════════════════════\nconst items = $input.all();\nconst results = [];\nconst DEBUG = false;\nconst skipped = [];\n\n// Period from the \"Period\" node (safety net if the Outlook filter is missing)\nconst period = $('Period').first().json;\nconst FROM = new Date(period.from), TO = new Date(period.to);\nconst seen = new Set();\nconst inPeriod = items.filter(({ json }) => {\n  const at = new Date(json.receivedDateTime || 0);\n  if (!(at >= FROM && at < TO)) return false;\n  if (!/reservation/i.test(json.subject || '')) return false;\n  const id = json.internetMessageId || json.id;\n  if (id && seen.has(id)) return false; // the same email in two folders\n  if (id) seen.add(id);\n  return true;\n});\ninPeriod.sort((a, b) => new Date(a.json.receivedDateTime) - new Date(b.json.receivedDateTime));\n\nconsole.log(`📧 Processing ${inPeriod.length} email(s) of ${items.length} read`);\n\n// ── Helpers ────────────────────────────────────────────────\nconst decodeEntities = (s) => s\n  .replace(/&nbsp;/gi, ' ')\n  .replace(/&amp;/gi, '&')\n  .replace(/&lt;/gi, '<')\n  .replace(/&gt;/gi, '>')\n  .replace(/&quot;/gi, '\"')\n  .replace(/&#39;|&apos;/gi, \"'\")\n  .replace(/&euro;/gi, '€')\n  .replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)));\n\nfunction toLines(html) {\n  const text = decodeEntities(String(html || '')\n    .replace(/<(style|script)[\\s\\S]*?<\\/\\1>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n')\n    .replace(/<\\/(p|div|tr|li|h\\d|table)>/gi, '\\n')\n    .replace(/<\\/(td|th)>/gi, '\\t')\n    .replace(/<[^>]+>/g, ' '));\n  return text\n    .split('\\n')\n    .map((l) => l.replace(/[ \\u00a0]+/g, ' ').replace(/\\s*\\t\\s*/g, '\\t').trim())\n    .filter(Boolean);\n}\n\n// ── Dates ──────────────────────────────────────────────────\nconst MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,\n  janv: 1, fev: 2, fév: 2, mars: 3, avr: 4, mai: 5, juin: 6, juil: 7, aou: 8, aoû: 8, sept: 9 };\nconst MON = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|janv|f[eé]v|mars|avr|mai|juin|juil|ao[uû])[a-zéû]*\\\\.?';\nconst TIME = '(?:[\\\\s,T]+(?:at\\\\s+|à\\\\s+|-\\\\s*)?(\\\\d{1,2})[:h.](\\\\d{2})\\\\s*(am|pm)?)?';\nconst DATE_PATTERNS = [\n  { re: new RegExp('(\\\\d{1,2})[\\\\/.\\\\-](\\\\d{1,2})[\\\\/.\\\\-](\\\\d{4})' + TIME, 'i'), d: 1, m: 2, y: 3, h: 4 },\n  { re: new RegExp('(\\\\d{4})-(\\\\d{1,2})-(\\\\d{1,2})' + TIME, 'i'), y: 1, m: 2, d: 3, h: 4 },\n  { re: new RegExp('(\\\\d{1,2})(?:st|nd|rd|th)?[\\\\s\\\\-]+' + MON + '[\\\\s\\\\-,]+(\\\\d{4})' + TIME, 'i'), d: 1, mName: 2, y: 3, h: 4 },\n  { re: new RegExp(MON + '\\\\s+(\\\\d{1,2})(?:st|nd|rd|th)?,?\\\\s+(\\\\d{4})' + TIME, 'i'), mName: 1, d: 2, y: 3, h: 4 },\n];\n\nfunction findDate(text) {\n  let best = null;\n  for (const p of DATE_PATTERNS) {\n    const m = String(text || '').match(p.re);\n    if (!m || (best && m.index >= best.index)) continue;\n    let month = p.mName ? MONTHS[m[p.mName].toLowerCase().replace(/\\.$/, '').slice(0, 4)] || MONTHS[m[p.mName].toLowerCase().slice(0, 3)] : +m[p.m];\n    const day = +m[p.d];\n    if (!month || month > 12 || day < 1 || day > 31) continue;\n    let hour = m[p.h] !== undefined ? +m[p.h] : null;\n    const min = m[p.h + 1];\n    const ampm = (m[p.h + 2] || '').toLowerCase();\n    if (hour !== null && ampm === 'pm' && hour < 12) hour += 12;\n    if (hour !== null && ampm === 'am' && hour === 12) hour = 0;\n    const date = `${m[p.y]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;\n    best = {\n      value: hour !== null ? `${date} ${String(hour).padStart(2, '0')}:${min}` : date,\n      index: m.index,\n      length: m[0].length,\n    };\n  }\n  return best;\n}\nconst normalizeDate = (text) => (findDate(text) || {}).value || null;\nconst findAllDates = (text) => {\n  const found = [];\n  let rest = String(text || '');\n  for (let guard = 0; guard < 4; guard++) {\n    const f = findDate(rest);\n    if (!f) break;\n    found.push(f.value);\n    rest = rest.slice(f.index + f.length);\n  }\n  return found;\n};\n\nfunction daysBetween(a, b) {\n  const pa = a && new Date(a.replace(' ', 'T'));\n  const pb = b && new Date(b.replace(' ', 'T'));\n  if (!pa || !pb || isNaN(pa) || isNaN(pb) || pb <= pa) return null;\n  return Math.max(1, Math.ceil((pb - pa) / 86400000));\n}\n\n// ── Labels ─────────────────────────────────────────────────\nconst PICK_LABEL = /pick[\\s-]?up|\\bpu\\b|collection|check[\\s-]?out|departure|delivery|prise en charge|récupération/i;\nconst DROP_LABEL = /drop[\\s-]?off|\\bdo\\b|return|check[\\s-]?in|restitution|retour/i;\nconst PICK_WEAK = /^(from|start|start date|begin|out)$/i;\nconst DROP_WEAK = /^(to|until|end|end date|in)$/i;\nconst LOCATION_WORD = /location|station|branch|office|desk|place|address|lieu|agence|city|airport/i;\nconst DATE_WORD = /date|time|when|day|heure/i;\nconst PERIOD_LABEL = /rental period|period|rental dates|dates|duration|période|durée/i;\n\nconst LABEL_LINE = /^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 /().'&-]{0,40}?)\\s*(?::|\\t+)\\s*(.*)$/;\nconst OTHER_SECTION = /^(vehicle|car|car details|vehicle details|price|prices|payment|customer|driver|driver details|extras|equipment|insurance|insurances|total|summary|broker|booking|reservation|notes?|remarks?)\\s*:?$/i;\nconst sectionOf = (label) => {\n  const l = label.toLowerCase();\n  if (PICK_LABEL.test(l) && !DROP_LABEL.test(l)) return 'Pick-up';\n  if (DROP_LABEL.test(l) && !PICK_LABEL.test(l)) return 'Drop-off';\n  return null;\n};\n\nfunction labelValuePairs(lines) {\n  const pairs = [];\n  let section = null;\n  for (let i = 0; i < lines.length; i++) {\n    const line = lines[i];\n    const next = lines[i + 1];\n    const nextIsLabel = next !== undefined && LABEL_LINE.test(next);\n    const m = line.match(LABEL_LINE);\n\n    if (m) {\n      const label = m[1].trim();\n      let value = m[2].replace(/\\t+/g, ' ').trim();\n      const sec = sectionOf(label);\n      if (!value) {\n        if (sec) { section = sec; if (!nextIsLabel && next !== undefined) { pairs.push([label, lines[++i].replace(/\\t+/g, ' ').trim(), sec]); } continue; }\n        if (OTHER_SECTION.test(label)) { section = null; continue; }\n        if (next !== undefined && !nextIsLabel) value = lines[++i].replace(/\\t+/g, ' ').trim();\n      }\n      if (sec) section = sec;\n      else if (OTHER_SECTION.test(label) && !/\\d/.test(value)) section = null;\n      if (value) pairs.push([label, value, section]);\n      continue;\n    }\n\n    if (line.length <= 40) {\n      const sec = sectionOf(line);\n      if (sec) {\n        section = sec;\n        if (next !== undefined && !nextIsLabel) pairs.push([line.trim(), lines[++i].replace(/\\t+/g, ' ').trim(), sec]);\n        continue;\n      }\n      if (OTHER_SECTION.test(line)) section = null;\n    }\n  }\n  return pairs;\n}\n\nconst WEEKDAY = /\\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lun|mar|mer|jeu|ven|sam|dim|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\\b\\.?,?/gi;\nconst cleanLocation = (v) => String(v || '')\n  .replace(/^(name|location|station|branch|office|address)\\s*:\\s*/i, '')\n  .replace(WEEKDAY, ' ')\n  .replace(/^[\\s,\\-–|:@]+|[\\s,\\-–|:]+$/g, '')\n  .replace(/^(at|à|on|le)\\s+/i, '')\n  .replace(/\\s+/g, ' ')\n  .trim();\nconst isPlace = (v) => v.length > 2 && /[a-zà-ÿ]{3}/i.test(v) && !/@/.test(v);\n\nfunction extractDetails(pairs, flatText) {\n  const out = {};\n  const implicit = {};\n  const set = (key, value) => {\n    value = String(value || '').trim();\n    if (value && !out[key]) out[key] = value.slice(0, 200);\n  };\n\n  const setPickDrop = (prefix, label, value) => {\n    const date = findDate(value);\n    const labelIsDate = DATE_WORD.test(label) && !LOCATION_WORD.test(label);\n    const labelIsLocation = LOCATION_WORD.test(label) && !DATE_WORD.test(label);\n    if (date && !labelIsLocation) {\n      set(`${prefix} Date`, date.value);\n      const rest = cleanLocation(value.slice(0, date.index) + ' ' + value.slice(date.index + date.length));\n      if (!labelIsDate && isPlace(rest) && !implicit[`${prefix} Location`]) implicit[`${prefix} Location`] = rest;\n    } else if (!labelIsDate) {\n      const place = cleanLocation(value);\n      if (isPlace(place)) set(`${prefix} Location`, place);\n    }\n  };\n\n  const pendingTime = {};\n  for (const [rawLabel, value, section] of pairs) {\n    const label = rawLabel.toLowerCase().trim();\n\n    if (section && !sectionOf(label)) {\n      if (/^(name|location|station|branch|office|desk|place|address|airport|city|lieu|agence|location name|station name)$/.test(label)) {\n        const place = cleanLocation(value);\n        if (isPlace(place)) set(`${section} Location`, place);\n        continue;\n      }\n      if (/^(date|time|date\\s*(?:&|and|\\/)\\s*time|datetime|date time|when|day|hour|heure|date et heure|date & heure)$/.test(label)) {\n        const d = findDate(value);\n        if (d) set(`${section} Date`, d.value);\n        else {\n          const t = value.match(/(\\d{1,2})[:h.](\\d{2})\\s*(am|pm)?/i);\n          if (t) {\n            let h = +t[1]; const ap = (t[3] || '').toLowerCase();\n            if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;\n            pendingTime[section] = `${String(h).padStart(2, '0')}:${t[2]}`;\n          }\n        }\n        continue;\n      }\n    }\n\n    if (PICK_LABEL.test(label) && !DROP_LABEL.test(label)) { setPickDrop('Pick-up', label, value); continue; }\n    if (DROP_LABEL.test(label) && !PICK_LABEL.test(label)) { setPickDrop('Drop-off', label, value); continue; }\n    if (PICK_WEAK.test(label) && findDate(value)) { setPickDrop('Pick-up', 'date', value); continue; }\n    if (DROP_WEAK.test(label) && findDate(value)) { setPickDrop('Drop-off', 'date', value); continue; }\n\n    if (PERIOD_LABEL.test(label)) {\n      const dates = findAllDates(value);\n      if (dates.length >= 2) { set('Pick-up Date', dates[0]); set('Drop-off Date', dates[1]); continue; }\n    }\n\n    if (/^(location|station|branch|office|rental location|rental station|agence|lieu)$/.test(label)) {\n      const place = cleanLocation(value);\n      if (isPlace(place) && !findDate(value)) { if (!implicit['Pick-up Location']) implicit['Pick-up Location'] = place; }\n      continue;\n    }\n\n    if (/^(car|vehicle|car group|vehicle group|group|category|car category|acriss|sipp|model|car model|vehicle type|car type)\\b/.test(label)) {\n      set('Car Group', value);\n      continue;\n    }\n\n    if (/total|price|amount|rate|cost/.test(label) && !/daily|per day|deposit|excess/.test(label) && /\\d/.test(value)) {\n      set('Total Price', value);\n      continue;\n    }\n\n    if (/duration|rental days|number of days|days/.test(label) && /\\d/.test(value) && !findDate(value)) {\n      set('Rental Days', (value.match(/\\d+/) || [value])[0]);\n      continue;\n    }\n  }\n\n  if (!out['Pick-up Date']) {\n    const m = flatText.match(/(?:pick[\\s-]?up|collection)[^.:]{0,40}?[:\\s]/i);\n    if (m) { const d = findDate(flatText.slice(m.index, m.index + 80)); if (d) set('Pick-up Date', d.value); }\n  }\n  if (!out['Drop-off Date']) {\n    const m = flatText.match(/(?:drop[\\s-]?off|return)[^.:]{0,40}?[:\\s]/i);\n    if (m) { const d = findDate(flatText.slice(m.index, m.index + 80)); if (d) set('Drop-off Date', d.value); }\n  }\n\n  for (const sec of ['Pick-up', 'Drop-off']) {\n    const k = `${sec} Date`;\n    if (pendingTime[sec] && out[k] && !/\\d{2}:\\d{2}$/.test(out[k])) out[k] = `${out[k]} ${pendingTime[sec]}`;\n  }\n\n  for (const [k, v] of Object.entries(implicit)) set(k, v);\n\n  if (!out['Rental Days']) {\n    const days = daysBetween(out['Pick-up Date'], out['Drop-off Date']);\n    if (days) out['Rental Days'] = String(days);\n  }\n  return out;\n}\n// ── VEHICLE CHARGES: time & mileage, extras, tax, prepaid ──\nconst CHARGE_STOP = /^(pick[\\s-]?up|return|drop[\\s-]?off|request source|vehicle class|broker|rental duration|car\\b|renter)/i;\nconst CHARGE_LINE = /^(.+?)\\s*(?::|\\t)\\s*(-?\\d[\\d\\s.,']*)\\s*(€|EUR|MAD|USD|GBP|\\$|£|DH|DHS)?\\s*$/i;\nfunction toNumber(raw) {\n  let n = String(raw).replace(/[\\s']/g, '');\n  const c = n.lastIndexOf(','), d = n.lastIndexOf('.');\n  if (c > -1 && d > -1) n = c > d ? n.replace(/\\./g, '').replace(',', '.') : n.replace(/,/g, '');\n  else if (c > -1) n = n.replace(',', '.');\n  const v = parseFloat(n);\n  return isFinite(v) ? v : null;\n}\nfunction extractCharges(lines) {\n  const out = {};\n  const start = lines.findIndex((l) => /^(vehicle\\s+)?charges\\s*:?\\s*$/i.test(l.replace(/\\t+/g, ' ').trim()));\n  if (start < 0) return out;\n  const extras = [];\n  let comma = false;\n  for (let i = start + 1; i < Math.min(lines.length, start + 40); i++) {\n    const line = lines[i].trim();\n    if (CHARGE_STOP.test(line)) break;\n    const m = line.match(CHARGE_LINE);\n    if (!m) continue;\n    const name = m[1].replace(/\\t+/g, ' ').replace(/\\s+/g, ' ').trim();\n    const raw = m[2].trim();\n    const value = toNumber(raw);\n    if (value === null) continue;\n    if (raw.includes(',') && !raw.includes('.')) comma = true;\n    if (/time\\s*(&|and)\\s*mil/i.test(name)) out['Time & Mileage'] = raw;\n    else if (/^(tax|taxes|vat|tva)\\b/i.test(name)) out['Tax'] = raw;\n    else if (/^total\\b/i.test(name)) continue; // already saved as \"Total Price\"\n    else if (/pre-?paid/i.test(name)) out['Prepaid'] = raw;\n    else extras.push({ name: name.slice(0, 80), raw, value });\n  }\n  if (extras.length) {\n    const sum = extras.reduce((s, e) => s + e.value, 0);\n    out['Extras'] = extras.map((e) => `${e.name}: ${e.raw}`).join(' | ').slice(0, 1000);\n    out['Extras Sum'] = comma ? sum.toFixed(2).replace('.', ',') : sum.toFixed(2);\n    out['Extras Count'] = String(extras.filter((e) => e.value > 0).length);\n  }\n  return out;\n}\n// Rate plan, broker's own reference and car model (\"Label value\" lines without a colon too)\nfunction extractBookingInfo(lines) {\n  const out = {};\n  for (const l of lines) {\n    const line = l.replace(/\\t+/g, ' ').trim();\n    let m;\n    if (!out['Rate Plan'] && (m = line.match(/^rate\\s*:?\\s+(.{3,80})$/i)) && !/\\d+[.,]\\d{2}\\s*$/.test(m[1])) out['Rate Plan'] = m[1].trim();\n    else if (!out['Broker Ref'] && (m = line.match(/^your\\s*ref\\.?\\s*:?\\s+(\\S.{1,60})$/i))) out['Broker Ref'] = m[1].trim();\n    else if (!out['Car Model'] && (m = line.match(/^car\\s*(?:model)?\\s*:\\s*(.{2,80})$/i))) out['Car Model'] = m[1].trim();\n  }\n  return out;\n}\n\nfor (let idx = 0; idx < inPeriod.length; idx++) {\n  const item = inPeriod[idx].json;\n\n  const rawBody = item.body?.content || item.bodyPreview || '';\n  const lines = toLines(rawBody);\n  const emailBody = lines.join(' ').replace(/\\s+/g, ' ').trim();\n  const emailSubject = item.subject || '';\n\n  // ── STATUS DETECTION ──\n  let reservationStatus = null;\n  const subjectLower = (emailSubject || '').toLowerCase();\n  const transitionMatch = emailSubject.match(/\\[\\s*On-Request\\s*->\\s*([^\\]]+)\\]/i);\n  if (transitionMatch) {\n    const finalStatus = transitionMatch[1].trim().toLowerCase();\n    if (finalStatus === 'canceled' || finalStatus === 'cancelled') reservationStatus = 'Canceled';\n    else if (finalStatus === 'confirmed') reservationStatus = 'Confirmed';\n  } else {\n    const bracketMatch = emailSubject.match(/\\[([^\\]]+)\\]/i);\n    if (bracketMatch) {\n      const bracketContent = bracketMatch[1].trim().toLowerCase();\n      if (bracketContent === 'canceled' || bracketContent === 'cancelled') reservationStatus = 'Canceled';\n      else if (bracketContent === 'confirmed') reservationStatus = 'Confirmed';\n    }\n  }\n  if (reservationStatus === null) {\n    if (subjectLower.includes('canceled') || subjectLower.includes('cancelled')) reservationStatus = 'Canceled';\n    else if (subjectLower.includes('confirmed')) reservationStatus = 'Confirmed';\n  }\n\n  // ── RESERVATION NUMBER ──\n  let reservationNumber = '';\n  const resMatch = emailSubject.match(/:\\s*([A-Z]\\d+)/i);\n  if (resMatch) reservationNumber = resMatch[1];\n  if (!reservationNumber) {\n    const m = emailSubject.match(/\\b([A-Z]{1,4}\\d{5,})\\b/i);\n    if (m) reservationNumber = m[1];\n  }\n  if (!reservationNumber) {\n    const m = emailBody.match(/(?:reservation|booking|confirmation|voucher)\\s*(?:number|no\\.?|nr\\.?|n°|#|ref(?:erence)?|id|code)?\\s*[:#]?\\s*([A-Z]{0,4}-?\\d{5,}[A-Z0-9-]*)/i);\n    if (m) reservationNumber = m[1];\n  }\n  reservationNumber = reservationNumber.toUpperCase();\n\n  // ── BRAND, COUNTRY & BROKER ──\n  let country = '';\n  let rentalCompany = '';\n  let brokerName = '';\n  const brokerLineMatch = emailBody.match(/Broker\\s*:?\\s*([^(]*?)\\s*\\(\\s*([^)]+)\\s*\\)/i);\n  if (brokerLineMatch) {\n    brokerName = brokerLineMatch[1].replace(/^[:\\s]+/, '').trim();\n    const insideParens = brokerLineMatch[2].trim();\n    const brandInParens = insideParens.match(/(UNITED|MOVIS|DRIVO)/i);\n    rentalCompany = brandInParens ? brandInParens[1].toUpperCase() : 'UNITED';\n    const countryFromParens = insideParens.replace(/(UNITED|MOVIS|DRIVO)/gi, '').trim();\n    if (countryFromParens && countryFromParens.length > 1) country = countryFromParens.toUpperCase();\n  } else {\n    rentalCompany = 'UNITED';\n  }\n  if (!country) {\n    const bodyLower = emailBody.toLowerCase();\n    const knownCountries = [\n      'GREECE', 'PORTUGAL', 'SPAIN', 'ITALY', 'FRANCE', 'GERMANY', 'CYPRUS', 'MALTA', 'CROATIA', 'TURKEY', 'DOMINICAN REPUBLIC',\n      'MEXICO', 'USA', 'UNITED KINGDOM', 'UK', 'NETHERLANDS', 'BELGIUM', 'AUSTRIA', 'SWITZERLAND', 'POLAND', 'CZECH REPUBLIC', 'HUNGARY',\n      'ROMANIA', 'BULGARIA', 'SLOVENIA', 'SLOVAKIA', 'ESTONIA', 'LATVIA', 'LITHUANIA', 'IRELAND', 'DENMARK', 'SWEDEN', 'NORWAY', 'FINLAND',\n      'MOROCCO', 'TUNISIA', 'ALGERIA', 'EGYPT', 'JORDAN', 'LEBANON', 'UAE', 'DUBAI', 'QATAR', 'BAHRAIN', 'SAUDI ARABIA', 'KUWAIT',\n      'OMAN', 'ISRAEL', 'PALESTINE', 'SYRIA', 'IRAQ', 'IRAN', 'PAKISTAN', 'INDIA', 'BANGLADESH', 'SRI LANKA', 'NEPAL',\n      'THAILAND', 'VIETNAM', 'MALAYSIA', 'SINGAPORE', 'INDONESIA', 'PHILIPPINES', 'JAPAN', 'SOUTH KOREA', 'CHINA', 'HONG KONG',\n      'TAIWAN', 'MACAU', 'MONGOLIA', 'KAZAKHSTAN', 'UZBEKISTAN', 'KYRGYZSTAN', 'TAJIKISTAN', 'TURKMENISTAN', 'AZERBAIJAN',\n      'GEORGIA', 'ARMENIA', 'RUSSIA', 'UKRAINE', 'BELARUS', 'MOLDOVA', 'ALBANIA', 'KOSOVO', 'BOSNIA AND HERZEGOVINA',\n      'SERBIA', 'MONTENEGRO', 'NORTH MACEDONIA', 'CANADA', 'CUBA', 'JAMAICA', 'HAITI', 'PUERTO RICO', 'BAHAMAS', 'BARBADOS',\n      'TRINIDAD AND TOBAGO', 'GRENADA', 'SAINT LUCIA', 'DOMINICA', 'ANTIGUA AND BARBUDA', 'SAINT KITTS AND NEVIS', 'BELIZE',\n      'GUATEMALA', 'HONDURAS', 'EL SALVADOR', 'NICARAGUA', 'COSTA RICA', 'PANAMA', 'COLOMBIA', 'VENEZUELA', 'GUYANA', 'SURINAME',\n      'FRENCH GUIANA', 'BRAZIL', 'ECUADOR', 'PERU', 'BOLIVIA', 'PARAGUAY', 'CHILE', 'ARGENTINA', 'URUGUAY', 'AUSTRALIA',\n      'NEW ZEALAND', 'FIJI'\n    ];\n    for (const c of knownCountries) {\n      if (bodyLower.includes(c.toLowerCase())) { country = c; break; }\n    }\n  }\n  if (!rentalCompany) rentalCompany = 'UNITED';\n\n  // ── RESERVATION DATE ──\n  let reservationDate = null;\n  const dateMatch = emailBody.match(/Reservation Date\\s*[:\\-]?\\s*(\\d{2}[\\/\\-\\.]\\d{2}[\\/\\-\\.]\\d{4})\\s+(\\d{2}:\\d{2})/i);\n  if (dateMatch) reservationDate = normalizeDate(`${dateMatch[1]} ${dateMatch[2]}`);\n  if (!reservationDate) {\n    const rd = emailBody.match(/(?:Reservation|Booking)\\s*Date\\s*[:\\-]?\\s*(.{0,40})/i);\n    if (rd) reservationDate = normalizeDate(rd[1]);\n  }\n\n  // the email's real date (Morocco time), not the time of this run\n  const receivedAt = new Date(item.receivedDateTime).toLocaleString('sv-SE', { timeZone: 'Africa/Casablanca' }).replace('T', ' ').slice(0, 19);\n\n  const details = extractDetails(labelValuePairs(lines), emailBody);\n  if (brokerName) details['Broker'] = brokerName;\n  if (reservationDate) details['Reservation Date'] = reservationDate;\n  Object.assign(details, extractCharges(lines), extractBookingInfo(lines));\n\n  if (reservationStatus && reservationNumber) {\n    results.push({ json: {\n      'reservation number': reservationNumber,\n      brand: rentalCompany,\n      status: reservationStatus,\n      country: country,\n      receivedAt: receivedAt,\n      'Email Subject': emailSubject,\n      ...details,\n    } });\n  } else {\n    skipped.push(emailSubject);\n  }\n}\n\nconsole.log(`📊 ${results.length} row(s), ${skipped.length} email(s) skipped (On-Request or no number)`);\n\n// same columns in the same order for every row\nconst COLUMNS = ['reservation number', 'brand', 'status', 'country', 'receivedAt', 'Email Subject',\n  'Reservation Date', 'Broker', 'Broker Ref', 'Rate Plan',\n  'Pick-up Location', 'Pick-up Date', 'Drop-off Location', 'Drop-off Date', 'Rental Days',\n  'Car Group', 'Car Model', 'Total Price', 'Time & Mileage', 'Tax', 'Prepaid',\n  'Extras', 'Extras Sum', 'Extras Count'];\nreturn results.map(({ json }) => ({ json: Object.fromEntries(COLUMNS.map((c) => [c, json[c] ?? ''])) }));\n"
+      },
+      "id": "62b3f084-2abd-43df-a93c-03297d2fe4a7",
+      "name": "Extract (re-read)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "973af9f7-fffd-42b6-95ba-b4e13627f49a",
+      "name": "Write to the NEW spreadsheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        0
+      ],
+      "notes": "Choose the NEW spreadsheet \"Reservations re-read 2026-09 to now\", never the dashboard's.",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Start (by hand)": {
+      "main": [
+        [
+          {
+            "node": "Period",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Period": {
+      "main": [
+        [
+          {
+            "node": "Read emails of the period",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read emails of the period": {
+      "main": [
+        [
+          {
+            "node": "Extract (re-read)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract (re-read)": {
+      "main": [
+        [
+          {
+            "node": "Write to the NEW spreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {}
+}
