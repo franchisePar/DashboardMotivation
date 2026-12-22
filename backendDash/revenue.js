@@ -190,7 +190,7 @@ function createRevenueRouter({ getReservations, onChange = () => {} }) {
     // check every row in the sheet itself just before writing
     const raw = await loadRaw(true);
     const col = raw.headers.findIndex((h, i) => i >= 5 && /total.*price/i.test(h));
-    const priceCol = col >= 0 ? col : raw.headers.findIndex((h, i) => i >= 5 && /price|amount|total/i.test(h));
+    const priceCol = col >= 0 ? col : raw.headers.findIndex((h, i) => i >= 5 && /price|amount|total/i.test(h) && !/extra|tax|prepaid|pre-paid|mileage|time\s*&|deposit|excess|cdw|insurance|fee|driver/i.test(h));
     if (priceCol < 0) throw httpError(400, 'The sheet has no "Total Price" column.');
     const byRow = new Map(raw.rows.map((x) => [x.row, x]));
     const batch = crypto.randomBytes(6).toString("hex");

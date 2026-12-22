@@ -42,7 +42,17 @@ function parsePrice(raw) {
 }
 
 const PRICE_RE = /total.*price|price|amount|total/i;
-const priceOf = (r) => parsePrice(detail(r, PRICE_RE));
+// The booking's total: the "Total Price" column first. Other money columns
+// (extras, tax, prepaid, time & mileage, deposit) are never the total.
+const TOTAL_RE = /^\s*total\s*price\s*$/i;
+const NOT_TOTAL_RE = /extra|tax|prepaid|pre-paid|mileage|time\s*&|deposit|excess|cdw|insurance|fee|driver/i;
+const priceOf = (r) => {
+  const exact = detail(r, TOTAL_RE);
+  if (exact != null) return parsePrice(exact);
+  const d = r.details || {};
+  for (const k of Object.keys(d)) if (PRICE_RE.test(k) && !NOT_TOTAL_RE.test(k)) return parsePrice(d[k]);
+  return null;
+};
 
 // The currency most bookings are priced in, over the whole sheet (stable
 // from one period to the next, also for old months without prices)
